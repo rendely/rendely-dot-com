@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#02050c" />
+    <title>SPHERE CYCLE // TRON ARENA</title>
+    <script type="module" crossorigin src="./assets/index-DGZn7xxg.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Bkeg8H81.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Floating touch drag anchor for mobile steering -->
+      <div id="touch-indicator" class="touch-indicator hidden" aria-hidden="true">
+        <div class="touch-anchor-ring"></div>
+        <div class="touch-track-line"></div>
+        <div id="touch-knob" class="touch-knob"></div>
+      </div>
+
+      <!-- In-game HUD -->
+      <div id="hud" class="hud hidden">
+        <!-- Top Left: Round & Riders Status -->
+        <div class="hud-top-left">
+          <div class="hud-pill">
+            <span class="hud-label">RND</span>
+            <span id="hud-round" class="hud-value">01</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">CYCLES</span>
+            <span id="hud-alive" class="hud-value">4/4</span>
+          </div>
+          <div class="hud-pill">
+            <span class="hud-label">TIME</span>
+            <span id="hud-time" class="hud-value">00.0</span>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-audio" class="hud-icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Audio">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path id="audio-wave-1" d="M15.5 8.5a5 5 0 0 1 0 7" />
+                <path id="audio-wave-2" d="M18.5 5.5a9 9 0 0 1 0 13" />
+              </svg>
+            </button>
+            <button id="btn-pause" class="hud-icon-btn" type="button" title="Pause (P)" aria-label="Pause Game">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="6" y="5" width="4" height="14" rx="1" />
+                <rect x="14" y="5" width="4" height="14" rx="1" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Top Right: 3D Wireframe Sphere Radar (Concept 1) -->
+        <div class="hud-top-right">
+          <canvas id="radar-canvas" width="168" height="168" aria-label="3D Sphere Radar"></canvas>
+          <div id="airborne-badge" class="airborne-badge hidden">AIRBORNE</div>
+        </div>
+
+        <!-- Bottom Center: Analog Steer Arc + 3 Glowing Cyan Jump Chevrons -->
+        <div class="hud-bottom-center">
+          <div class="steer-arc-wrap" aria-hidden="true">
+            <svg viewBox="0 0 180 28" width="180" height="28" class="steer-arc-svg">
+              <path
+                d="M 16 20 Q 90 2 164 20"
+                fill="none"
+                stroke="rgba(0, 240, 255, 0.24)"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+              <line x1="90" y1="6" x2="90" y2="14" stroke="rgba(0, 240, 255, 0.4)" stroke-width="1.5" />
+              <circle id="steer-pip" cx="90" cy="11" r="4.5" fill="#00f0ff" />
+            </svg>
+          </div>
+          <div id="jump-chevrons" class="jump-chevrons" aria-label="Jump Charges Remaining">
+            <!-- Top-to-bottom 3 stacked chevrons like Concept 1 -->
+            <svg class="chevron active" data-index="2" viewBox="0 0 48 22" width="44" height="20">
+              <polyline points="6,18 24,5 42,18" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg class="chevron active" data-index="1" viewBox="0 0 48 22" width="44" height="20">
+              <polyline points="6,18 24,5 42,18" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <svg class="chevron active" data-index="0" viewBox="0 0 48 22" width="44" height="20">
+              <polyline points="6,18 24,5 42,18" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- Bottom Right: Dedicated Mobile / Touch Jump Button -->
+        <button id="btn-jump-mobile" class="mobile-jump-btn" type="button" aria-label="Jump">
+          <svg viewBox="0 0 36 24" width="28" height="18" aria-hidden="true">
+            <polyline points="4,18 18,6 32,18" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>JUMP</span>
+        </button>
+      </div>
+
+      <!-- Title Overlay -->
+      <div id="overlay-title" class="overlay">
+        <div class="panel">
+          <div class="panel-eyebrow">CONCEPT 01 // OBSIDIAN SPHERE GRID</div>
+          <h1 class="panel-title">SPHERE CYCLE</h1>
+          <p class="panel-subtitle">
+            Ride 360° up walls and across the ceiling. Vault opponent ribbons with 3 jumps per round—or plunge from the dome.
+          </p>
+          <div class="controls-grid">
+            <div class="control-item">
+              <span class="control-key">TRACKPAD / MOUSE</span>
+              <span class="control-desc">Glide or 2-finger swipe to steer · Click to jump</span>
+            </div>
+            <div class="control-item">
+              <span class="control-key">MOBILE TOUCH</span>
+              <span class="control-desc">Drag thumb left/right · Tap JUMP button</span>
+            </div>
+            <div class="control-item">
+              <span class="control-key">KEYBOARD</span>
+              <span class="control-desc">A / D or Arrows to steer · Space to jump</span>
+            </div>
+          </div>
+          <button id="btn-start" class="primary-btn" type="button">ENTER THE GRID</button>
+        </div>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div id="overlay-pause" class="overlay hidden">
+        <div class="panel panel-compact">
+          <div class="panel-eyebrow">SIMULATION SUSPENDED</div>
+          <h2 class="panel-title-sm">PAUSED</h2>
+          <div class="panel-actions">
+            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">NEW ROUND</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Round Over Overlay -->
+      <div id="overlay-gameover" class="overlay hidden">
+        <div class="panel panel-compact">
+          <div id="result-eyebrow" class="panel-eyebrow">DEREZZED</div>
+          <h2 id="result-title" class="panel-title-sm">GRID TERMINATED</h2>
+          <p id="result-stats" class="panel-subtitle"></p>
+          <div class="panel-actions">
+            <button id="btn-restart" class="primary-btn" type="button">NEXT ROUND</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

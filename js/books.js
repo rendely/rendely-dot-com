@@ -61,5 +61,14 @@ export const books = [
     "category": "About me",
     "color": "#3e6076",
     "ink": "#fff4dc"
+  },
+  {
+    "title": "Sphere Cycle",
+    "description": "A 3D light cycle game set inside a sphere. Ride 360° up walls and across the ceiling while dodging and vaulting neon trails.",
+    "url": "light-cycle/",
+    "image": "images/light-cycle.webp",
+    "category": "Game",
+    "color": "#1f2f33",
+    "ink": "#d9f4f2"
   }
 ];

@@ -51,7 +51,8 @@ const POSTER_MOUNTS = [
   { gx: 2, gz: 8, face: 'E', bookIndex: 3 }, // Evaluating GenAI Products
   { gx: 8, gz: 8, face: 'N', bookIndex: 4 }, // Laser Mower
   { gx: 10, gz: 8, face: 'W', bookIndex: 5 }, // Certainly Uncertain
-  { gx: 10, gz: 4, face: 'W', bookIndex: 6 } // LinkedIn
+  { gx: 10, gz: 4, face: 'W', bookIndex: 6 }, // LinkedIn
+  { gx: 7, gz: 8, face: 'N', bookIndex: 7 } // Sphere Cycle
 ];
 
 // Office Door Mounts on various wall cells for authentic workplace feel

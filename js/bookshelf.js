@@ -159,7 +159,7 @@ async function openBook(index){
   document.querySelector('#preview-category').textContent=book.category;
   const preview=document.querySelector('#preview-image');preview.src=book.image;preview.alt=book.title;
   document.querySelector('#book-link').href=book.url;
-  const linkLabels = {Launch:'Read article', Talk:'Watch video', 'Field notes':'Read article', 'AI Video':'Watch video', Podcast:'Listen to podcast', 'About me':'View profile'};
+  const linkLabels = {Launch:'Read article', Talk:'Watch video', 'Field notes':'Read article', 'AI Video':'Watch video', Podcast:'Listen to podcast', 'About me':'View profile', Game:'Play game'};
   document.querySelector('#book-link').innerHTML=`${linkLabels[book.category] || 'Open link'} <span aria-hidden="true">↗</span>`;
   document.querySelector('#flying-cover-image').src=covers[index].toDataURL();
   spread.classList.remove('settled');
