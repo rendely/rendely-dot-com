@@ -7,8 +7,17 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#02050c" />
-    <title>SPHERE CYCLE // TRON ARENA</title>
-    <script type="module" crossorigin src="./assets/index-CIOcYjW-.js"></script>
+    <meta
+      name="description"
+      content="3D Tron-inspired Light Cycle arena across 6 surreal manifolds with solo AI and live 20-player multiplayer."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2302050c'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2300f0ff' stroke-width='3' opacity='0.35'/%3E%3Cpath d='M12 40 L34 40 L48 24' fill='none' stroke='%2300f0ff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='24' r='4.5' fill='%23ffffff'/%3E%3C/svg%3E"
+    />
+    <title>Light Cycle</title>
+    <script type="module" crossorigin src="./assets/index-Dh4SHjyI.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-CI0nG-Sg.css">
   </head>
   <body>
@@ -181,11 +190,11 @@
       <!-- Title Overlay -->
       <div id="overlay-title" class="overlay">
         <div class="panel">
-          <div class="panel-eyebrow">MULTI-ARENA // 06 SECTORS</div>
-          <h1 class="panel-title">SPHERE CYCLE</h1>
+          <div class="panel-eyebrow">3D NEON ARENA // 06 SECTORS</div>
+          <h1 class="panel-title">LIGHT CYCLE</h1>
           <p class="panel-subtitle">
-            Permanent light walls trail every cycle across 6 cycling 3D arenas. After a 3s count-in,
-            boost unlocks at 5s (+50% speed for 1s, 10s recharge).
+            Outlast rivals across 6 3D arenas. Every cycle leaves a permanent light wall—carve the
+            grid and time your Boost to survive.
           </p>
           <div id="level-selector" class="level-selector" role="group" aria-label="Starting Sector">
             <button class="level-chip selected" type="button" data-level-index="0">01 SPHERE</button>
@@ -198,15 +207,15 @@
           <div class="controls-grid">
             <div class="control-item">
               <span class="control-key">TRACKPAD / MOUSE</span>
-              <span class="control-desc">Glide or 2-finger swipe to steer · Click to activate +50% Boost</span>
+              <span class="control-desc">Glide or swipe to steer · Click to boost</span>
             </div>
             <div class="control-item">
-              <span class="control-key">MOBILE TOUCH</span>
-              <span class="control-desc">Drag thumb left/right · Tap screen or BOOST button</span>
+              <span class="control-key">TOUCH</span>
+              <span class="control-desc">Drag thumb left or right · Tap screen or BOOST</span>
             </div>
             <div class="control-item">
               <span class="control-key">KEYBOARD</span>
-              <span class="control-desc">A / D or Arrows to steer · Space / Shift / W / ↑ / E to Boost</span>
+              <span class="control-desc">A / D or Arrows to steer · Space or Shift to boost</span>
             </div>
           </div>
           <div id="mp-box" class="mp-box hidden">
@@ -226,7 +235,7 @@
                 aria-label="Multiplayer Nickname"
               />
               <button id="btn-join-mp" class="primary-btn mp-join-btn" type="button">
-                MULTIPLAYER
+                PLAY ONLINE
               </button>
             </div>
           </div>
