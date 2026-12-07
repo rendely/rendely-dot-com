@@ -31,8 +31,18 @@
   .visit-link{font-size:15px;line-height:1.4;min-height:48px;padding:12px 0}
 }
 
-/* The squirrel moves under the opaque covers, including the WebGL canvas. */
+/* The squirrel's head and neck sit above the shelf bars while clipped out of the target book's cover; its paws and shadow sit in front of the cover. */
 .shelf-stage{isolation:isolate}
-.shelf-squirrel{position:absolute;z-index:0;top:0;left:0;pointer-events:none;transform-origin:center;will-change:transform}
-.shelf-squirrel[hidden]{display:none}
+.shelf-squirrel-back,.shelf-squirrel-front{position:absolute;top:0;left:0;pointer-events:none;transition:transform .2s ease-out;will-change:transform}
+.shelf-squirrel-back{z-index:3;clip-path:polygon(50% calc(100% + 200px),-200px calc(100% + 200px),-200px -200px,calc(100% + 200px) -200px,calc(100% + 200px) calc(100% + 200px),50% calc(100% + 200px),50% 100%,100% 100%,100% 0,0 0,0 100%,50% 100%)}
+.shelf-squirrel-front{z-index:4}
+.shelf-squirrel-back.lifted,.shelf-squirrel-front.lifted{transform:translateY(-5px)}
+.shelf-squirrel-back[hidden],.shelf-squirrel-front[hidden]{display:none}
+.shelf-squirrel{position:absolute;top:0;left:0;transform-origin:center;will-change:transform}
 .shelf-squirrel svg{display:block;width:100%;height:auto}
+.shelf-squirrel-shadow{position:absolute;inset:0;overflow:hidden;border-radius:2px;pointer-events:none}
+.squirrel-head-shadow,.squirrel-paw-shadow{position:absolute;top:0;left:0;border-radius:50%;mix-blend-mode:multiply;transform-origin:center;will-change:transform,opacity}
+.squirrel-head-shadow{background:radial-gradient(ellipse at 50% 44%,rgba(22,18,14,.24) 0%,rgba(22,18,14,.12) 44%,rgba(22,18,14,.04) 72%,rgba(22,18,14,0) 100%)}
+.squirrel-paw-shadow{background:radial-gradient(ellipse at center,rgba(22,18,14,.30) 0%,rgba(22,18,14,.11) 56%,rgba(22,18,14,0) 100%)}
+.shelf-squirrel-paw{position:absolute;top:0;left:0;transform-origin:50% 18%;will-change:transform,opacity}
+.shelf-squirrel-paw svg{display:block;width:100%;height:auto}

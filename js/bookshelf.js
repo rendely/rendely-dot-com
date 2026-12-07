@@ -45,19 +45,22 @@ books.forEach((book,i)=>{
   const button=document.createElement('button');button.type='button';button.className='shelf-book';button.style.setProperty('--book-color',book.color);button.setAttribute('aria-label',`Open book: ${book.title}`);button.setAttribute('aria-haspopup','dialog');
   const img=document.createElement('img');img.src=cover.toDataURL();img.alt='';img.width=img.height=768;button.append(img);
   button.addEventListener('click',()=>openBook(i));
-  button.addEventListener('pointerenter',()=>sceneAPI?.hover(i));button.addEventListener('pointerleave',()=>sceneAPI?.hover(-1));
-  button.addEventListener('focus',()=>sceneAPI?.hover(i));button.addEventListener('blur',()=>sceneAPI?.hover(-1));
+  button.addEventListener('pointerenter',()=>setHoveredBook(i));button.addEventListener('pointerleave',()=>setHoveredBook(-1));
+  button.addEventListener('focus',()=>setHoveredBook(i));button.addEventListener('blur',()=>setHoveredBook(-1));
   buttons.push(button);
 });
 
-// A little visitor moves between volumes, without interfering with the book controls.
+// A little visitor grabs a book's edge with two paws, pulls up to peek, casts a soft shadow, then hides in reverse.
+const SQUIRREL_DURATION = 2400;
+const squirrelBack = document.createElement('div');
+squirrelBack.className = 'shelf-squirrel-back';
+squirrelBack.setAttribute('aria-hidden', 'true');
 const squirrel = document.createElement('span');
 squirrel.className = 'shelf-squirrel';
-squirrel.setAttribute('aria-hidden', 'true');
-squirrel.innerHTML = `<svg viewBox="0 0 80 110" xmlns="http://www.w3.org/2000/svg">
-  <path d="M53 103c17 1 21-6 17-9 0 6-7 5-12 4" fill="#8f492a" stroke="#633521" stroke-width="2"/>
-  <path d="M27 100c0-13 5-20 13-20s13 7 13 20v4H27Z" fill="#a85a32" stroke="#633521" stroke-width="2"/>
-  <ellipse cx="40" cy="95" rx="8" ry="9" fill="#f5d9b1"/>
+squirrel.innerHTML = `<svg viewBox="0 0 80 116" xmlns="http://www.w3.org/2000/svg">
+  <path d="M27 64c-1 14-2 28-3 51h32c-1-23-2-37-3-51Z" fill="#a85a32" stroke="#633521" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M32 68c-1 12-1 26 0 44h16c1-18 1-32 0-44Z" fill="#f5d9b1"/>
+  <ellipse cx="40" cy="72" rx="12" ry="4.5" fill="#633521" opacity=".2"/>
   <path d="M18 35C4 31 3 14 14 9c7-3 15 3 16 13M62 35c14-4 15-21 4-26-7-3-15 3-16 13" fill="#8f492a" stroke="#633521" stroke-width="2"/>
   <path d="M15 29c-5-5-4-13 1-15 4-1 8 3 9 9M65 29c5-5 4-13-1-15-4-1-8 3-9 9" fill="#e5a58a"/>
   <path d="M10 46C10 25 22 17 40 17s30 8 30 29c0 17-13 25-30 25S10 63 10 46Z" fill="#a85a32" stroke="#633521" stroke-width="2"/>
@@ -67,60 +70,245 @@ squirrel.innerHTML = `<svg viewBox="0 0 80 110" xmlns="http://www.w3.org/2000/sv
   <path d="M36 49q4-4 8 0-1 4-4 4t-4-4Zm4 4q0 5-5 5m5-5q0 5 5 5" fill="#633521" stroke="#633521" stroke-width="1.5" stroke-linecap="round"/>
   <circle cx="21" cy="49" r="3" fill="#eaa794" opacity=".7"/><circle cx="59" cy="49" r="3" fill="#eaa794" opacity=".7"/>
 </svg>`;
-stage.append(squirrel);
-let lastSquirrelBook = -1, squirrelAnimation;
+squirrelBack.append(squirrel);
+
+const PAW_SVG = `<svg viewBox="0 0 28 24" xmlns="http://www.w3.org/2000/svg">
+  <path d="M4 5c0-3 5-4 10-4s10 1 10 4v8c0 4-3 6-5 4.5-1 3-4 4-5 4s-4-1-5-4C7 19 4 17 4 13Z" fill="#a85a32" stroke="#633521" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M5.5 5.5C6 3.5 10 2.5 14 2.5s8 1 8.5 3c-3.5-1-13.5-1-17 0Z" fill="#8f492a" opacity=".65"/>
+  <path d="M10.5 12.5 10.2 17.2m7.3-4.7.3 4.7" stroke="#633521" stroke-width="1.6" stroke-linecap="round"/>
+  <ellipse cx="14" cy="8.5" rx="5.5" ry="2.2" fill="#c27447" opacity=".45"/>
+</svg>`;
+
+const squirrelFront = document.createElement('div');
+squirrelFront.className = 'shelf-squirrel-front';
+squirrelFront.setAttribute('aria-hidden', 'true');
+const squirrelShadowClip = document.createElement('div');
+squirrelShadowClip.className = 'shelf-squirrel-shadow';
+const headShadow = document.createElement('span');
+headShadow.className = 'squirrel-head-shadow';
+const pawShadows = [0, 1].map(() => {
+  const el = document.createElement('span');
+  el.className = 'squirrel-paw-shadow';
+  return el;
+});
+squirrelShadowClip.append(headShadow, ...pawShadows);
+const squirrelPaws = [0, 1].map(() => {
+  const el = document.createElement('span');
+  el.className = 'shelf-squirrel-paw';
+  el.innerHTML = PAW_SVG;
+  return el;
+});
+squirrelFront.append(squirrelShadowClip, ...squirrelPaws);
+stage.append(squirrelBack, squirrelFront);
+
+let lastSquirrelBook = -1, squirrelActiveBook = -1, hoveredBook = -1, squirrelVisits = 0, squirrelAnimations = [];
+function syncSquirrelLift() {
+  const lifted = squirrelActiveBook >= 0 && squirrelActiveBook === hoveredBook && selected < 0;
+  squirrelBack.classList.toggle('lifted', lifted);
+  squirrelFront.classList.toggle('lifted', lifted);
+}
+function setHoveredBook(index) {
+  hoveredBook = index;
+  sceneAPI?.hover(index);
+  syncSquirrelLift();
+}
 function hideSquirrel() {
-  squirrelAnimation?.cancel();
-  squirrelAnimation = null;
-  squirrel.hidden = true;
+  squirrelAnimations.forEach(a => a.cancel());
+  squirrelAnimations = [];
+  squirrelActiveBook = -1;
+  squirrelBack.classList.remove('lifted');
+  squirrelFront.classList.remove('lifted');
+  squirrelBack.hidden = true;
+  squirrelFront.hidden = true;
 }
 hideSquirrel();
+
 function squirrelVisit() {
-  if (phase !== 'idle' || document.hidden) return;
+  if (phase !== 'idle' || document.hidden || reducedMotion.matches) return;
   hideSquirrel();
   let index = Math.floor(Math.random() * buttons.length);
   if (buttons.length > 1 && index === lastSquirrelBook) index = (index + 1 + Math.floor(Math.random() * (buttons.length - 1))) % buttons.length;
   lastSquirrelBook = index;
-  const book = buttons[index].getBoundingClientRect();
-  const bounds = stage.getBoundingClientRect();
-  const size = Math.min(52, book.width * .24);
-  const height = size * 110 / 80;
-  const angle = Math.random() * 90 - 45;
-  const radians = angle * Math.PI / 180;
-  const sin = Math.sin(radians), cos = Math.cos(radians);
-  const top = book.top - bounds.top;
-  const left = book.left - bounds.left;
-  const halfWidth = (size * cos + height * Math.abs(sin)) / 2;
-  const halfHeight = (height * cos + size * Math.abs(sin)) / 2;
-  // Keep the torso and tail below the cover's top edge, even when tilted.
-  const bodyCorners = [[27,80],[53,80],[27,104],[53,104],
-    [53,94],[72,94],[53,105],[72,105]];
-  const bodyTop = Math.min(...bodyCorners.map(([x,y]) =>
-    (x - 40) * size / 80 * sin + (y - 55) * height / 110 * cos));
-  const peekCenterY = top - bodyTop + .5;
-  const hiddenCenterY = top + halfHeight + 2;
-  const travel = (hiddenCenterY - peekCenterY) / cos;
-  // Local up is the head direction: (sin(angle), -cos(angle)).
-  // Both positions lie on that axis, so there is no sideways drift.
-  const dx = travel * sin;
-  const minX = left + halfWidth + Math.max(dx, 0) + 1;
-  const maxX = left + book.width - halfWidth + Math.min(dx, 0) - 1;
-  const peekCenterX = minX + Math.random() * (maxX - minX);
-  const x = peekCenterX - dx - size / 2;
-  const y = hiddenCenterY - height / 2;
-  const peekX = peekCenterX - size / 2;
-  const peekY = peekCenterY - height / 2;
+  squirrelActiveBook = index;
+
+  const btn = buttons[index];
+  const w = btn.offsetWidth, h = btn.offsetHeight;
+  let bookLeft = 0, bookTop = 0, node = btn;
+  while (node && node !== stage) {
+    bookLeft += node.offsetLeft;
+    bookTop += node.offsetTop;
+    node = node.offsetParent;
+  }
+
+  for (const layer of [squirrelBack, squirrelFront]) {
+    layer.style.left = `${bookLeft}px`;
+    layer.style.top = `${bookTop}px`;
+    layer.style.width = `${w}px`;
+    layer.style.height = `${h}px`;
+  }
+
+  const size = Math.min(52, w * .24);
+  const height = size * 116 / 80;
+  const scale = size / 80;
+  const pawW = size * .35;
+  const pawH = pawW * 24 / 28;
+
+  // Favor peeking around the top corners; occasionally peek straight over the top edge.
+  const roll = Math.random();
+  const mode = squirrelVisits === 0
+    ? (roll < .5 ? 'top-left' : 'top-right')
+    : (roll < .4 ? 'top-left' : roll < .8 ? 'top-right' : 'top');
+  squirrelVisits++;
+
+  let angle, anchorX, anchorY, neckSvgY, pawsSpec, shadowSpec;
+  if (mode === 'top-left') {
+    angle = -(27 + Math.random() * 5);
+    anchorX = size * .14;
+    anchorY = size * .05;
+    neckSvgY = 82;
+    pawsSpec = [
+      { x: 0, y: size * .39, angle: -95 },
+      { x: size * .52, y: 0, angle: 7 },
+    ];
+    shadowSpec = { cx: size * .32, cy: size * .22, w: size * 1.45, h: size * 1.05, angle: -28 };
+  } else if (mode === 'top-right') {
+    angle = 27 + Math.random() * 5;
+    anchorX = w - size * .14;
+    anchorY = size * .05;
+    neckSvgY = 82;
+    pawsSpec = [
+      { x: w, y: size * .39, angle: 95 },
+      { x: w - size * .52, y: 0, angle: -7 },
+    ];
+    shadowSpec = { cx: w - size * .26, cy: size * .22, w: size * 1.45, h: size * 1.05, angle: 28 };
+  } else {
+    angle = Math.random() * 20 - 10;
+    const margin = Math.min(w * .36, size * .95);
+    anchorX = margin + Math.random() * Math.max(0, w - margin * 2);
+    anchorY = 0;
+    neckSvgY = 84;
+    pawsSpec = [
+      { x: anchorX - size * .42, y: 0, angle: -7 },
+      { x: anchorX + size * .42, y: 0, angle: 7 },
+    ];
+    shadowSpec = { cx: anchorX + size * .08, cy: size * .15, w: size * 1.55, h: size * .85, angle: angle * .4 };
+  }
+
+  const rad = angle * Math.PI / 180;
+  const sin = Math.sin(rad), cos = Math.cos(rad);
+  // Position SVG center (40, 58) so the neck point (40, neckSvgY) lands at (anchorX, anchorY).
+  const neckLocalY = (neckSvgY - 58) * scale;
+  const peekCenterX = anchorX + neckLocalY * sin;
+  const peekCenterY = anchorY - neckLocalY * cos;
+
+  // Slide down along the squirrel's neck axis (-sin, cos) until every SVG point is hidden behind the book.
+  const boundsPts = [[3, 6], [77, 6], [3, 72], [77, 72], [24, 115], [56, 115]];
+  let travel = 0;
+  for (const [sx, sy] of boundsPts) {
+    const lx = (sx - 40) * scale, ly = (sy - 58) * scale;
+    const px = peekCenterX + lx * cos - ly * sin;
+    const py = peekCenterY + lx * sin + ly * cos;
+    if (py < 2) travel = Math.max(travel, (2 - py) / cos);
+    if (px < 2 && -sin > .05) travel = Math.max(travel, (2 - px) / (-sin));
+    if (px > w - 2 && sin > .05) travel = Math.max(travel, (px - (w - 2)) / sin);
+  }
+  travel += 3;
+
+  const headPose = (shift, tiltOffset = 0) => {
+    const cx = peekCenterX - shift * sin;
+    const cy = peekCenterY + shift * cos;
+    return `translate(${cx - size / 2}px, ${cy - height / 2}px) rotate(${angle + tiltOffset}deg)`;
+  };
+  const lookTilt = mode === 'top-left' ? 3.5 : mode === 'top-right' ? -3.5 : (angle > 0 ? -3 : 3);
+
   squirrel.style.width = `${size}px`;
-  squirrel.hidden = false;
-  const hiddenPose = `translate(${x}px, ${y}px) rotate(${angle}deg)`;
-  const peekPose = `translate(${peekX}px, ${peekY}px) rotate(${angle}deg)`;
-  squirrelAnimation = squirrel.animate([
-    { transform: hiddenPose, offset: 0, easing: 'cubic-bezier(.22,.68,.3,1)' },
-    { transform: peekPose, offset: .23 },
-    { transform: peekPose, offset: .77, easing: 'cubic-bezier(.55,0,.8,.45)' },
-    { transform: hiddenPose, offset: 1 },
-  ], { duration: reducedMotion.matches ? 0 : 2400, easing: 'linear', fill: 'both' });
-  squirrelAnimation.onfinish = hideSquirrel;
+  headShadow.style.width = `${shadowSpec.w}px`;
+  headShadow.style.height = `${shadowSpec.h}px`;
+
+  squirrelBack.hidden = false;
+  squirrelFront.hidden = false;
+  syncSquirrelLift();
+
+  const opts = { duration: SQUIRREL_DURATION, easing: 'linear', fill: 'both' };
+
+  // 1. Head + neck pull up after paws grab, settle with a curious micro-tilt, then duck back first.
+  const headAnim = squirrel.animate([
+    { transform: headPose(travel), offset: 0 },
+    { transform: headPose(travel), offset: .12, easing: 'cubic-bezier(.22,.72,.28,1)' },
+    { transform: headPose(-2.5, lookTilt * .25), offset: .26, easing: 'ease-out' },
+    { transform: headPose(0), offset: .31, easing: 'ease-in-out' },
+    { transform: headPose(.6, lookTilt), offset: .52, easing: 'ease-in-out' },
+    { transform: headPose(0, lookTilt * .3), offset: .71, easing: 'cubic-bezier(.55,0,.8,.45)' },
+    { transform: headPose(travel), offset: .86 },
+    { transform: headPose(travel), offset: 1 },
+  ], opts);
+  squirrelAnimations.push(headAnim);
+
+  // 2. Subtle cast shadow on the book cover synced with the head peeking out.
+  const shTx = shadowSpec.cx - shadowSpec.w / 2;
+  const shTy = shadowSpec.cy - shadowSpec.h / 2;
+  const shadowTransform = (sx, sy, dx = 0, dy = 0) =>
+    `translate(${shTx + dx}px, ${shTy + dy}px) rotate(${shadowSpec.angle}deg) scale(${sx}, ${sy})`;
+  squirrelAnimations.push(headShadow.animate([
+    { opacity: 0, transform: shadowTransform(.55, .45), offset: 0 },
+    { opacity: 0, transform: shadowTransform(.55, .45), offset: .13, easing: 'cubic-bezier(.22,.68,.3,1)' },
+    { opacity: 1, transform: shadowTransform(1.03, 1.03), offset: .27, easing: 'ease-in-out' },
+    { opacity: .95, transform: shadowTransform(1, 1), offset: .33, easing: 'ease-in-out' },
+    { opacity: 1, transform: shadowTransform(1.02, 1.02, lookTilt * .25, .6), offset: .52, easing: 'ease-in-out' },
+    { opacity: .95, transform: shadowTransform(1, 1), offset: .71, easing: 'cubic-bezier(.55,0,.8,.45)' },
+    { opacity: 0, transform: shadowTransform(.55, .45), offset: .85 },
+    { opacity: 0, transform: shadowTransform(.55, .45), offset: 1 },
+  ], opts));
+
+  // 3. Two tiny paws reach over the edge first (slightly staggered), grip as he pulls up, then release last.
+  pawsSpec.forEach((paw, idx) => {
+    const pawEl = squirrelPaws[idx];
+    const pawShEl = pawShadows[idx];
+    pawEl.style.width = `${pawW}px`;
+    const tx = paw.x - pawW / 2;
+    const ty = paw.y - pawH * .18;
+    const pawPose = (sx, sy) => `translate(${tx}px, ${ty}px) rotate(${paw.angle}deg) scale(${sx}, ${sy})`;
+
+    const enterDelay = idx === 0 ? 0 : .035;
+    const exitEnd = idx === 0 ? 1 : .965;
+    const exitStart = exitEnd - .12;
+
+    squirrelAnimations.push(pawEl.animate([
+      { opacity: 0, transform: pawPose(.82, .12), offset: 0 },
+      ...(enterDelay > 0 ? [{ opacity: 0, transform: pawPose(.82, .12), offset: enterDelay }] : []),
+      { opacity: 1, transform: pawPose(.94, .45), offset: enterDelay + .025, easing: 'cubic-bezier(.2,.85,.35,1)' },
+      { opacity: 1, transform: pawPose(1.04, 1.08), offset: enterDelay + .095, easing: 'ease-out' },
+      { opacity: 1, transform: pawPose(1, 1), offset: enterDelay + .13 },
+      { opacity: 1, transform: pawPose(1.04, .95), offset: .24, easing: 'ease-in-out' },
+      { opacity: 1, transform: pawPose(1.02, .98), offset: .71, easing: 'ease-out' },
+      { opacity: 1, transform: pawPose(1, 1), offset: exitStart, easing: 'cubic-bezier(.55,0,.8,.45)' },
+      { opacity: 1, transform: pawPose(.92, .38), offset: exitEnd - .025 },
+      { opacity: 0, transform: pawPose(.82, .12), offset: exitEnd },
+      ...(exitEnd < 1 ? [{ opacity: 0, transform: pawPose(.82, .12), offset: 1 }] : []),
+    ], opts));
+
+    // Tiny contact shadow right beneath each paw's fingers, clipped to the book cover.
+    const pawRad = paw.angle * Math.PI / 180;
+    const fingerX = paw.x - (pawH * .52) * Math.sin(pawRad) + 1.5;
+    const fingerY = paw.y + (pawH * .52) * Math.cos(pawRad) + 2;
+    const shW = pawW * 1.25, shH = pawH * .9;
+    pawShEl.style.width = `${shW}px`;
+    pawShEl.style.height = `${shH}px`;
+    const pawShPose = (s) =>
+      `translate(${fingerX - shW / 2}px, ${fingerY - shH / 2}px) rotate(${paw.angle}deg) scale(${s})`;
+
+    squirrelAnimations.push(pawShEl.animate([
+      { opacity: 0, transform: pawShPose(.45), offset: 0 },
+      ...(enterDelay > 0 ? [{ opacity: 0, transform: pawShPose(.45), offset: enterDelay }] : []),
+      { opacity: .9, transform: pawShPose(1.04), offset: enterDelay + .10 },
+      { opacity: 1, transform: pawShPose(1.06), offset: .24 },
+      { opacity: .95, transform: pawShPose(1), offset: exitStart },
+      { opacity: 0, transform: pawShPose(.45), offset: exitEnd },
+      ...(exitEnd < 1 ? [{ opacity: 0, transform: pawShPose(.45), offset: 1 }] : []),
+    ], opts));
+  });
+
+  headAnim.onfinish = hideSquirrel;
 }
 setInterval(squirrelVisit, 5000);
 document.addEventListener('visibilitychange', hideSquirrel);
