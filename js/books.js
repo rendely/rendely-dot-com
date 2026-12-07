@@ -63,8 +63,8 @@ export const books = [
     "ink": "#fff4dc"
   },
   {
-    "title": "Sphere Cycle",
-    "description": "A 3D light cycle game set inside a sphere. Ride 360° up walls and across the ceiling while dodging and vaulting neon trails.",
+    "title": "Light Cycle",
+    "description": "A 3D light cycle game across multiple arenas, featuring single-player matches against AI and live multiplayer.",
     "url": "light-cycle/",
     "image": "images/light-cycle.webp",
     "category": "Game",
