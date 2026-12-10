@@ -409,25 +409,38 @@ dialog.addEventListener('keydown',event=>{
 
 async function initThree(){
   const THREE=await import('../vendor/three/three.module.min.js');
+  const darkMode=matchMedia('(prefers-color-scheme: dark)');
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.domElement.className='shelf-canvas';renderer.domElement.setAttribute('aria-hidden','true');stage.prepend(renderer.domElement);
   const scene=new THREE.Scene();const camera=new THREE.OrthographicCamera(0,1,1,0,.1,3000);camera.position.z=1000;
-  scene.add(new THREE.AmbientLight(0xffffff,2.3));
+  const ambient=new THREE.AmbientLight(0xffffff,2.3);scene.add(ambient);
   const light=new THREE.DirectionalLight(0xfff9eb,2);light.position.set(-300,800,900);scene.add(light);
+  const paperMat=new THREE.MeshStandardMaterial({color:0xe1ddce,roughness:1});
+  const shelfMat=new THREE.MeshStandardMaterial({color:0xc9ccbf,roughness:.85});
   const objects=books.map((book,i)=>{
     const group=new THREE.Group();
-    const paper=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0xe1ddce,roughness:1}));group.add(paper);
+    const paper=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),paperMat);group.add(paper);
     const coverTexture=new THREE.CanvasTexture(covers[i]);coverTexture.colorSpace=THREE.SRGBColorSpace;coverTexture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
     const face=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:coverTexture}));face.position.z=8;group.add(face);
     const back=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:book.color,roughness:.9}));back.position.z=-3;group.add(back);
-    const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d');const gradient=ctx.createRadialGradient(64,64,12,64,64,64);gradient.addColorStop(0,'#22281c50');gradient.addColorStop(1,'#22281c00');ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
-    const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));shadow.position.z=-20;scene.add(shadow);
+    const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const ctx=shadowCanvas.getContext('2d');const gradient=ctx.createRadialGradient(64,64,12,64,64,64);gradient.addColorStop(0,'#12161088');gradient.addColorStop(1,'#12161000');ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+    const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,opacity:.6}));shadow.position.z=-20;scene.add(shadow);
     scene.add(group);return{group,paper,face,back,shadow,baseY:0};
   });
   const shelfMeshes=[];
   let hovered=-1,frame=0;
   function draw(){renderer.render(scene,camera);}
+  function syncTheme(){
+    const isDark=darkMode.matches;
+    ambient.intensity=isDark?1.75:2.3;
+    light.color.setHex(isDark?0xffe8c8:0xfff9eb);
+    light.intensity=isDark?1.85:2;
+    paperMat.color.setHex(isDark?0xb5b09f:0xe1ddce);
+    shelfMat.color.setHex(isDark?0x2b332e:0xc9ccbf);
+    objects.forEach(object=>{object.shadow.material.opacity=isDark?1:.6;});
+    draw();
+  }
   function update(){
     frame=0;let moving=false;
     objects.forEach((object,i)=>{const target=object.baseY+(hovered===i&&selected<0?5:0);const delta=target-object.group.position.y;object.group.position.y+=reducedMotion.matches?delta:delta*.2;if(Math.abs(delta)>.05)moving=true;});draw();if(moving)frame=requestAnimationFrame(update);
@@ -436,13 +449,14 @@ async function initThree(){
   function layout(){
     const bounds=stage.getBoundingClientRect();renderer.setSize(bounds.width,bounds.height,false);camera.right=bounds.width;camera.top=bounds.height;camera.updateProjectionMatrix();
     buttons.forEach((button,i)=>{const rect=button.getBoundingClientRect(),object=objects[i],size=button.offsetWidth;object.group.position.set(rect.left-bounds.left+rect.width/2,bounds.height-(rect.top-bounds.top)-rect.height/2,20);object.baseY=object.group.position.y;object.paper.scale.set(size-3,size-3,10);object.face.scale.set(size,size,1);object.back.scale.set(size+1,size+1,2);object.shadow.scale.set(size*1.45,size*.45,1);object.shadow.position.set(object.group.position.x+7,object.baseY-size*.47,-20);});
-    while(shelfMeshes.length < shelves.children.length){const mesh=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0xc9ccbf,roughness:.85}));scene.add(mesh);shelfMeshes.push(mesh);}
+    while(shelfMeshes.length < shelves.children.length){const mesh=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),shelfMat);scene.add(mesh);shelfMeshes.push(mesh);}
     shelfMeshes.forEach((mesh,i)=>{mesh.visible=i<shelves.children.length;if(!mesh.visible)return;const rect=shelves.children[i].getBoundingClientRect();mesh.scale.set(rect.width-20,7,18);mesh.position.set(bounds.width/2,bounds.height-(rect.bottom-bounds.top)+3.5,4);});draw();
   }
   const observer=new ResizeObserver(layout);observer.observe(stage);
+  darkMode.addEventListener('change',syncTheme);
   sceneAPI={layout,hover(index){hovered=index;requestDraw();},select(index){objects.forEach((object,i)=>{object.group.visible=i!==index;object.shadow.visible=i!==index;});requestDraw();}};
   renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();stage.classList.remove('webgl-ready');renderer.domElement.style.visibility='hidden';});
-  renderer.domElement.addEventListener('webglcontextrestored',()=>{renderer.domElement.style.visibility='';layout();stage.classList.add('webgl-ready');});
-  layout();stage.classList.add('webgl-ready');if(selected>=0)sceneAPI.select(selected);
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{renderer.domElement.style.visibility='';layout();syncTheme();stage.classList.add('webgl-ready');});
+  layout();syncTheme();stage.classList.add('webgl-ready');if(selected>=0)sceneAPI.select(selected);
 }
 initThree().catch(error=>{console.info('Using the accessible bookshelf fallback.',error.message);stage.querySelector('canvas')?.remove();stage.classList.remove('webgl-ready');});

@@ -227,8 +227,8 @@ function createWallTexture() {
   return texture;
 }
 
-// 4. Office Doors Texture
-function createDoorTexture(label) {
+// 4. Office Doors Texture (with subtle frosted-glass emissive map for after-hours mode)
+function createDoorTextures(label, glowColor = '#285e54') {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 768;
@@ -286,15 +286,73 @@ function createDoorTexture(label) {
   ctx.fillStyle = '#222724';
   ctx.fillRect(0, 768 - 56, 512, 56);
 
-  return new THREE.CanvasTexture(canvas);
+  // After-hours emissive map: dim monitor/server glow behind frosted glass + subtle light spill under door
+  const emCanvas = document.createElement('canvas');
+  emCanvas.width = 512;
+  emCanvas.height = 768;
+  const eCtx = emCanvas.getContext('2d');
+  eCtx.fillStyle = '#000000';
+  eCtx.fillRect(0, 0, 512, 768);
+
+  const glowGrad = eCtx.createRadialGradient(256, 250, 14, 256, 230, 130);
+  glowGrad.addColorStop(0, glowColor);
+  glowGrad.addColorStop(1, '#050a09');
+  eCtx.fillStyle = glowGrad;
+  eCtx.fillRect(152, 126, 208, 208);
+
+  // Faint light gap under door threshold
+  const crackGrad = eCtx.createLinearGradient(106, 756, 106, 768);
+  crackGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  crackGrad.addColorStop(1, glowColor);
+  eCtx.fillStyle = crackGrad;
+  eCtx.fillRect(108, 754, 296, 14);
+
+  return {
+    diffuse: new THREE.CanvasTexture(canvas),
+    emissive: new THREE.CanvasTexture(emCanvas)
+  };
 }
 
-// 5. Giant Project Poster Texture Generator
-function createPosterTexture(book, index, onLoadedCallback) {
+// 5. Giant Project Poster Texture Generator (plus bottom-up illuminated emissive texture for night mode)
+function createPosterTextures(book, index, onLoadedCallback) {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 1024;
   const ctx = canvas.getContext('2d');
+
+  const emCanvas = document.createElement('canvas');
+  emCanvas.width = 768;
+  emCanvas.height = 1024;
+  const eCtx = emCanvas.getContext('2d');
+
+  function renderEmissive() {
+    eCtx.clearRect(0, 0, 768, 1024);
+    eCtx.fillStyle = '#000000';
+    eCtx.fillRect(0, 0, 768, 1024);
+
+    // Draw the poster artwork, then shape it with a dramatic bottom-up uplight falloff
+    eCtx.save();
+    eCtx.drawImage(canvas, 0, 0);
+
+    // Multiply with bottom-up illumination cone (warm lit bottom, moody shadow near top corners)
+    eCtx.globalCompositeOperation = 'multiply';
+    const vertGrad = eCtx.createLinearGradient(0, 1024, 0, 0);
+    vertGrad.addColorStop(0.0, '#d8b482');
+    vertGrad.addColorStop(0.36, '#b89468');
+    vertGrad.addColorStop(0.72, '#5a4a3a');
+    vertGrad.addColorStop(1.0, '#14151a');
+    eCtx.fillStyle = vertGrad;
+    eCtx.fillRect(0, 0, 768, 1024);
+
+    // Vignette side corners so the beam clearly originates from the bottom sconce
+    const coneGrad = eCtx.createRadialGradient(384, 990, 90, 384, 720, 720);
+    coneGrad.addColorStop(0.0, '#f2e0c4');
+    coneGrad.addColorStop(0.55, '#b8a288');
+    coneGrad.addColorStop(1.0, '#3a3430');
+    eCtx.fillStyle = coneGrad;
+    eCtx.fillRect(0, 0, 768, 1024);
+    eCtx.restore();
+  }
 
   function render(imageObj) {
     // Elegant gallery background
@@ -398,11 +456,14 @@ function createPosterTexture(book, index, onLoadedCallback) {
     sheen.addColorStop(0.8, 'rgba(255,255,255,0.06)');
     ctx.fillStyle = sheen;
     ctx.fillRect(36, 36, 696, 952);
+
+    renderEmissive();
   }
 
   render(null);
 
   const texture = new THREE.CanvasTexture(canvas);
+  const emissiveTexture = new THREE.CanvasTexture(emCanvas);
 
   // Load actual image
   const img = new Image();
@@ -410,11 +471,95 @@ function createPosterTexture(book, index, onLoadedCallback) {
   img.onload = () => {
     render(img);
     texture.needsUpdate = true;
+    emissiveTexture.needsUpdate = true;
     if (onLoadedCallback) onLoadedCallback();
   };
   img.src = book.image;
 
-  return texture;
+  return { diffuse: texture, emissive: emissiveTexture };
+}
+
+// 6. Volumetric Bottom-Up Portrait Uplight Beam Texture
+function createUplightBeamTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // Vertical fan glow rising from the bottom sconce
+  const grad = ctx.createRadialGradient(128, 504, 14, 128, 360, 290);
+  grad.addColorStop(0.0, 'rgba(255, 224, 162, 0.58)');
+  grad.addColorStop(0.24, 'rgba(255, 194, 114, 0.30)');
+  grad.addColorStop(0.58, 'rgba(255, 164, 86, 0.10)');
+  grad.addColorStop(1.0, 'rgba(255, 140, 60, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Soft horizontal feather so edges never look boxy
+  ctx.globalCompositeOperation = 'destination-in';
+  const hMask = ctx.createLinearGradient(0, 0, 256, 0);
+  hMask.addColorStop(0.0, 'rgba(0,0,0,0)');
+  hMask.addColorStop(0.18, 'rgba(0,0,0,1)');
+  hMask.addColorStop(0.82, 'rgba(0,0,0,1)');
+  hMask.addColorStop(1.0, 'rgba(0,0,0,0)');
+  ctx.fillStyle = hMask;
+  ctx.fillRect(0, 0, 256, 512);
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+// 7. Emergency Ceiling EXIT Sign Texture
+function createExitSignTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+
+  // Dark metal housing face
+  ctx.fillStyle = '#181414';
+  ctx.fillRect(0, 0, 512, 192);
+
+  // Subtle crimson panel glow
+  const glow = ctx.createRadialGradient(256, 96, 10, 256, 96, 220);
+  glow.addColorStop(0, 'rgba(255, 42, 28, 0.38)');
+  glow.addColorStop(1, 'rgba(40, 6, 6, 0.08)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(14, 14, 484, 164);
+
+  // Recessed border
+  ctx.strokeStyle = '#6e1612';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(14, 14, 484, 164);
+
+  // Glowing EXIT letters and chevrons
+  ctx.fillStyle = '#ff3828';
+  ctx.shadowColor = '#ff2214';
+  ctx.shadowBlur = 22;
+  ctx.font = '900 104px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('EXIT', 256, 102);
+
+  // Directional chevrons
+  ctx.font = '900 54px Arial, sans-serif';
+  ctx.fillText('◄', 66, 98);
+  ctx.fillText('►', 446, 98);
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+// 8. Soft Radial Halo Texture (for emergency glow & dust motes)
+function createSoftGlowTexture(innerColor, outerColor) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+  grad.addColorStop(0, innerColor);
+  grad.addColorStop(0.45, outerColor);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(canvas);
 }
 
 // --- 3D SCENE & ENGINE INITIALIZATION ---
@@ -426,6 +571,11 @@ export function initMazeHomepage() {
   const crosshair = document.getElementById('crosshair');
   const statusElement = document.getElementById('status-corridor');
   const dialog = document.getElementById('project-dialog');
+
+  const statusTagElement = document.querySelector('.status-tag');
+  const darkModeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let isDarkMode = darkModeQuery.matches;
 
   // Renderer setup
   const renderer = new THREE.WebGLRenderer({
@@ -445,6 +595,17 @@ export function initMazeHomepage() {
 
   const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 80);
   camera.rotation.order = 'YXZ';
+  scene.add(camera);
+
+  // Subtle handheld emergency flashlight attached to camera (active in dark mode)
+  const flashlight = new THREE.SpotLight('#d8e6f5', 0.85, 12, Math.PI / 4.2, 0.88, 1.6);
+  flashlight.position.set(0, -0.06, 0.05);
+  const flashlightTarget = new THREE.Object3D();
+  flashlightTarget.position.set(0, -0.15, -5);
+  camera.add(flashlight);
+  camera.add(flashlightTarget);
+  flashlight.target = flashlightTarget;
+  flashlight.visible = false;
 
   // Lighting
   const ambientLight = new THREE.AmbientLight('#ffffff', 0.85);
@@ -452,6 +613,13 @@ export function initMazeHomepage() {
 
   const hemiLight = new THREE.HemisphereLight('#fbf9f4', '#323633', 0.65);
   scene.add(hemiLight);
+
+  const dayLightingGroup = new THREE.Group();
+  scene.add(dayLightingGroup);
+
+  const nightLightingGroup = new THREE.Group();
+  nightLightingGroup.visible = false;
+  scene.add(nightLightingGroup);
 
   // Materials & Textures
   const carpetTex = createCarpetTexture();
@@ -519,7 +687,7 @@ export function initMazeHomepage() {
     }
   }
 
-  // Fluorescent troffer point lights along intersections
+  // Daytime fluorescent troffer point lights along intersections
   const lightPositions = [
     { gx: 1, gz: 1 }, { gx: 5, gz: 1 }, { gx: 9, gz: 1 }, { gx: 11, gz: 1 },
     { gx: 1, gz: 5 }, { gx: 5, gz: 5 }, { gx: 7, gz: 5 }, { gx: 11, gz: 5 },
@@ -530,19 +698,178 @@ export function initMazeHomepage() {
     const { x, z } = gridToWorld(pos.gx, pos.gz);
     const light = new THREE.PointLight('#fffbf0', 0.9, 11, 2.0);
     light.position.set(x, WALL_HEIGHT - 0.2, z);
-    scene.add(light);
+    dayLightingGroup.add(light);
   });
+
+  // --- AFTER-HOURS EMERGENCY LIGHTING SYSTEM (DARK MODE) ---
+  const EXIT_SIGN_POSITIONS = [
+    { gx: 3, gz: 1, rotY: Math.PI / 2, hasLight: true },
+    { gx: 6, gz: 5, rotY: Math.PI / 2, hasLight: true },
+    { gx: 3, gz: 7, rotY: Math.PI / 2, hasLight: false },
+    { gx: 9, gz: 7, rotY: Math.PI / 2, hasLight: true },
+    { gx: 6, gz: 11, rotY: Math.PI / 2, hasLight: true },
+    { gx: 5, gz: 3, rotY: 0, hasLight: false }
+  ];
+
+  const exitSignTex = createExitSignTexture();
+  const exitHaloTex = createSoftGlowTexture('rgba(255, 52, 34, 0.55)', 'rgba(255, 24, 14, 0.14)');
+  const exitHousingMat = new THREE.MeshStandardMaterial({
+    color: '#1b1d1d',
+    roughness: 0.55,
+    metalness: 0.65
+  });
+  const exitFaceMat = new THREE.MeshStandardMaterial({
+    map: exitSignTex,
+    emissiveMap: exitSignTex,
+    emissive: new THREE.Color('#ff2e1f'),
+    emissiveIntensity: 1.85,
+    roughness: 0.35,
+    metalness: 0.1
+  });
+  const exitHaloMat = new THREE.MeshBasicMaterial({
+    map: exitHaloTex,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    opacity: 0.52,
+    side: THREE.DoubleSide
+  });
+
+  const exitSignGeo = new THREE.BoxGeometry(0.82, 0.28, 0.08);
+  const exitFaceGeo = new THREE.PlaneGeometry(0.78, 0.24);
+  const exitRodGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6);
+  const exitHaloGeo = new THREE.PlaneGeometry(1.7, 0.95);
+  const emergencyLights = [];
+
+  EXIT_SIGN_POSITIONS.forEach((pos, idx) => {
+    const { x, z } = gridToWorld(pos.gx, pos.gz);
+    const signGroup = new THREE.Group();
+    signGroup.position.set(x, WALL_HEIGHT - 0.34, z);
+    signGroup.rotation.y = pos.rotY;
+
+    // Ceiling mounting rods
+    [-0.28, 0.28].forEach(rx => {
+      const rod = new THREE.Mesh(exitRodGeo, exitHousingMat);
+      rod.position.set(rx, 0.22, 0);
+      signGroup.add(rod);
+    });
+
+    // Sign housing
+    const body = new THREE.Mesh(exitSignGeo, exitHousingMat);
+    signGroup.add(body);
+
+    // Double-sided glowing EXIT panels
+    const frontFace = new THREE.Mesh(exitFaceGeo, exitFaceMat);
+    frontFace.position.z = 0.042;
+    signGroup.add(frontFace);
+
+    const backFace = new THREE.Mesh(exitFaceGeo, exitFaceMat);
+    backFace.position.z = -0.042;
+    backFace.rotation.y = Math.PI;
+    signGroup.add(backFace);
+
+    // Soft volumetric red halo around sign
+    const haloFront = new THREE.Mesh(exitHaloGeo, exitHaloMat);
+    haloFront.position.z = 0.06;
+    signGroup.add(haloFront);
+
+    const haloBack = new THREE.Mesh(exitHaloGeo, exitHaloMat);
+    haloBack.position.z = -0.06;
+    signGroup.add(haloBack);
+
+    nightLightingGroup.add(signGroup);
+
+    if (pos.hasLight) {
+      const eLight = new THREE.PointLight('#ff3020', 2.2, 12.5, 1.7);
+      eLight.position.set(x, WALL_HEIGHT - 0.55, z);
+      nightLightingGroup.add(eLight);
+      emergencyLights.push({
+        light: eLight,
+        baseIntensity: 2.2,
+        phase: idx * 1.7
+      });
+    }
+  });
+
+  // Failing / flickering overhead fluorescent fixtures (2 hallways on struggling ballast)
+  const FLICKER_POSITIONS = [
+    { gx: 5, gz: 2 },
+    { gx: 9, gz: 5 }
+  ];
+  const flickerFixtures = [];
+  const flickerPanelGeo = new THREE.PlaneGeometry(1.45, 1.15);
+
+  FLICKER_POSITIONS.forEach((pos, idx) => {
+    const { x, z } = gridToWorld(pos.gx, pos.gz);
+    const panelMat = new THREE.MeshBasicMaterial({
+      color: '#b8e4ff',
+      transparent: true,
+      opacity: 0.75
+    });
+    const panel = new THREE.Mesh(flickerPanelGeo, panelMat);
+    panel.rotation.x = Math.PI / 2;
+    panel.position.set(x, WALL_HEIGHT - 0.015, z);
+    nightLightingGroup.add(panel);
+
+    const fLight = new THREE.PointLight('#9ed8ff', 1.15, 10.5, 1.85);
+    fLight.position.set(x, WALL_HEIGHT - 0.25, z);
+    nightLightingGroup.add(fLight);
+
+    flickerFixtures.push({
+      light: fLight,
+      panelMat,
+      seed: idx * 37.3 + 4.1
+    });
+  });
+
+  // Subtle floating dust motes illuminated in dark corridors
+  const corridorCells = [];
+  for (let gz = 0; gz < GRID_ROWS; gz++) {
+    for (let gx = 0; gx < GRID_COLS; gx++) {
+      if (MAZE_GRID[gz][gx] === 0) corridorCells.push({ gx, gz });
+    }
+  }
+  const dustCount = 180;
+  const dustPositions = new Float32Array(dustCount * 3);
+  const dustSpeeds = new Float32Array(dustCount);
+  for (let i = 0; i < dustCount; i++) {
+    const cell = corridorCells[Math.floor(Math.random() * corridorCells.length)];
+    const { x, z } = gridToWorld(cell.gx, cell.gz);
+    dustPositions[i * 3] = x + (Math.random() - 0.5) * (CELL_SIZE - 0.6);
+    dustPositions[i * 3 + 1] = 0.25 + Math.random() * (WALL_HEIGHT - 0.5);
+    dustPositions[i * 3 + 2] = z + (Math.random() - 0.5) * (CELL_SIZE - 0.6);
+    dustSpeeds[i] = 0.04 + Math.random() * 0.08;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+  const dustTex = createSoftGlowTexture('rgba(255, 232, 200, 0.9)', 'rgba(255, 200, 145, 0.25)');
+  const dustMat = new THREE.PointsMaterial({
+    map: dustTex,
+    size: 0.075,
+    transparent: true,
+    opacity: 0.34,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const dustPoints = new THREE.Points(dustGeo, dustMat);
+  nightLightingGroup.add(dustPoints);
 
   // Mount Office Doors
   const doorGeo = new THREE.PlaneGeometry(CELL_SIZE * 0.75, WALL_HEIGHT);
-  DOOR_MOUNTS.forEach(dm => {
+  const doorMaterials = [];
+  const doorGlowColors = ['#266b5e', '#6d4722', '#265c72', '#5c3c24', '#266b5e', '#4d3a68'];
+  DOOR_MOUNTS.forEach((dm, idx) => {
     const { x, z } = gridToWorld(dm.gx, dm.gz);
-    const doorTex = createDoorTexture(dm.label);
+    const doorTex = createDoorTextures(dm.label, doorGlowColors[idx % doorGlowColors.length]);
     const doorMat = new THREE.MeshStandardMaterial({
-      map: doorTex,
+      map: doorTex.diffuse,
+      emissiveMap: doorTex.emissive,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveIntensity: 0.0,
       roughness: 0.6,
       metalness: 0.1
     });
+    doorMaterials.push(doorMat);
     const doorMesh = new THREE.Mesh(doorGeo, doorMat);
 
     const offset = CELL_SIZE / 2 + 0.01;
@@ -557,7 +884,7 @@ export function initMazeHomepage() {
     scene.add(doorMesh);
   });
 
-  // Mount Giant Project Posters
+  // Mount Giant Project Posters (with bottom-up night-mode gallery uplights)
   const interactivePosters = [];
   const posterWidth = 2.0;
   const posterHeight = 2.5;
@@ -568,17 +895,31 @@ export function initMazeHomepage() {
     roughness: 0.4,
     metalness: 0.6
   });
+  const sconceHousingMat = new THREE.MeshStandardMaterial({
+    color: '#181c1a',
+    roughness: 0.35,
+    metalness: 0.75
+  });
+  const sconceBulbMat = new THREE.MeshBasicMaterial({
+    color: '#ffe5b4'
+  });
+  const uplightBeamTex = createUplightBeamTexture();
+  const sconceBarGeo = new THREE.BoxGeometry(1.44, 0.065, 0.12);
+  const sconceBulbGeo = new THREE.BoxGeometry(1.32, 0.025, 0.055);
+  const sconceBracketGeo = new THREE.BoxGeometry(0.05, 0.045, 0.19);
+  const uplightBeamGeo = new THREE.PlaneGeometry(3.2, 3.15);
+  const uplightFrontWashGeo = new THREE.PlaneGeometry(2.15, 2.5);
 
   POSTER_MOUNTS.forEach(pm => {
     const book = books[pm.bookIndex];
     const { x, z } = gridToWorld(pm.gx, pm.gz);
 
-    const posterTex = createPosterTexture(book, pm.bookIndex, () => {
+    const posterTextures = createPosterTextures(book, pm.bookIndex, () => {
       // Trigger update if needed
     });
 
     const posterMat = new THREE.MeshStandardMaterial({
-      map: posterTex,
+      map: posterTextures.diffuse,
       roughness: 0.35,
       metalness: 0.1,
       emissive: new THREE.Color('#af593b'),
@@ -599,6 +940,60 @@ export function initMazeHomepage() {
     frontPlaneMesh.position.z = 0.005;
     posterGroup.add(frontPlaneMesh);
 
+    // Bottom-Up Portrait Uplight Fixture (shown in dark / after-hours mode)
+    const uplightGroup = new THREE.Group();
+    uplightGroup.visible = false;
+
+    // Wall brackets supporting the bottom light bar
+    [-0.54, 0.54].forEach(bx => {
+      const bracket = new THREE.Mesh(sconceBracketGeo, sconceHousingMat);
+      bracket.position.set(bx, -posterHeight / 2 - 0.11, 0.075);
+      uplightGroup.add(bracket);
+    });
+
+    // Angled uplight bar housing
+    const sconceBar = new THREE.Mesh(sconceBarGeo, sconceHousingMat);
+    sconceBar.position.set(0, -posterHeight / 2 - 0.11, 0.16);
+    sconceBar.rotation.x = -0.35;
+    uplightGroup.add(sconceBar);
+
+    // Warm glowing emitter strip angled up toward the portrait
+    const sconceBulb = new THREE.Mesh(sconceBulbGeo, sconceBulbMat);
+    sconceBulb.position.set(0, -posterHeight / 2 - 0.078, 0.152);
+    sconceBulb.rotation.x = -0.35;
+    uplightGroup.add(sconceBulb);
+
+    // Soft additive volumetric upward light fan washing onto the wall behind & around the frame
+    const beamMat = new THREE.MeshBasicMaterial({
+      map: uplightBeamTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.55
+    });
+    const beamMesh = new THREE.Mesh(uplightBeamGeo, beamMat);
+    beamMesh.position.set(0, 0.08, -0.008);
+    uplightGroup.add(beamMesh);
+
+    // Very subtle atmospheric haze in front of the poster so dark text stays sharp and legible
+    const frontWashMat = new THREE.MeshBasicMaterial({
+      map: uplightBeamTex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.12
+    });
+    const frontWashMesh = new THREE.Mesh(uplightFrontWashGeo, frontWashMat);
+    frontWashMesh.position.set(0, -0.04, 0.04);
+    uplightGroup.add(frontWashMesh);
+
+    // Localized real bottom-up point light casting warm glow onto frame, wall & carpet
+    const uplight = new THREE.PointLight('#ffbc6e', 1.35, 6.8, 1.85);
+    uplight.position.set(0, -posterHeight / 2 - 0.06, 0.72);
+    uplightGroup.add(uplight);
+
+    posterGroup.add(uplightGroup);
+
     // Position and orientation based on wall face
     const offset = CELL_SIZE / 2 + 0.02;
     let px = 0, pz = 0, rotY = 0;
@@ -616,12 +1011,104 @@ export function initMazeHomepage() {
       bookIndex: pm.bookIndex,
       book: book,
       posterMat: posterMat,
+      emissiveTex: posterTextures.emissive,
+      uplightGroup: uplightGroup,
+      uplight: uplight,
+      beamMat: beamMat,
       group: posterGroup
     };
 
     scene.add(posterGroup);
     interactivePosters.push(frontPlaneMesh);
   });
+
+  function setPosterHoverState(posterMesh, isHovered) {
+    if (!posterMesh) return;
+    const { posterMat, uplight, beamMat } = posterMesh.userData;
+    if (isDarkMode) {
+      posterMat.emissiveIntensity = isHovered ? 0.62 : 0.36;
+      uplight.intensity = isHovered ? 2.05 : 1.35;
+      beamMat.opacity = isHovered ? 0.78 : 0.55;
+    } else {
+      posterMat.emissiveIntensity = isHovered ? 0.28 : 0.0;
+    }
+  }
+
+  function applyLightingMode(dark) {
+    isDarkMode = dark;
+
+    if (isDarkMode) {
+      scene.background.set('#050708');
+      scene.fog.color.set('#050708');
+      scene.fog.density = 0.088;
+      renderer.toneMappingExposure = 1.12;
+
+      // Very dim cold midnight ambient so dark corridors stay genuinely spooky
+      ambientLight.color.set('#1c2734');
+      ambientLight.intensity = 0.18;
+      hemiLight.color.set('#223244');
+      hemiLight.groundColor.set('#0a0c0d');
+      hemiLight.intensity = 0.22;
+
+      // Overhead office fluorescent panels powered down
+      ceilingMat.emissive.set('#465a68');
+      ceilingMat.emissiveIntensity = 0.04;
+
+      dayLightingGroup.visible = false;
+      nightLightingGroup.visible = true;
+      flashlight.visible = true;
+
+      doorMaterials.forEach(mat => { mat.emissiveIntensity = 0.65; });
+
+      interactivePosters.forEach(mesh => {
+        const { posterMat, emissiveTex, uplightGroup } = mesh.userData;
+        uplightGroup.visible = true;
+        posterMat.emissiveMap = emissiveTex;
+        posterMat.emissive.set('#ffcf96');
+        posterMat.roughness = 0.72;
+        posterMat.needsUpdate = true;
+        setPosterHoverState(mesh, mesh === hoveredPoster);
+      });
+
+      if (statusTagElement) {
+        statusTagElement.textContent = 'SYS: WIN_3D_MAZE_V1.0 // AFTER-HOURS';
+      }
+    } else {
+      scene.background.set('#141816');
+      scene.fog.color.set('#141816');
+      scene.fog.density = 0.038;
+      renderer.toneMappingExposure = 1.05;
+
+      ambientLight.color.set('#ffffff');
+      ambientLight.intensity = 0.85;
+      hemiLight.color.set('#fbf9f4');
+      hemiLight.groundColor.set('#323633');
+      hemiLight.intensity = 0.65;
+
+      ceilingMat.emissive.set('#ffffff');
+      ceilingMat.emissiveIntensity = 0.85;
+
+      dayLightingGroup.visible = true;
+      nightLightingGroup.visible = false;
+      flashlight.visible = false;
+
+      doorMaterials.forEach(mat => { mat.emissiveIntensity = 0.0; });
+
+      interactivePosters.forEach(mesh => {
+        const { posterMat, uplightGroup } = mesh.userData;
+        uplightGroup.visible = false;
+        posterMat.emissiveMap = null;
+        posterMat.emissive.set('#af593b');
+        posterMat.roughness = 0.35;
+        posterMat.needsUpdate = true;
+        setPosterHoverState(mesh, mesh === hoveredPoster);
+      });
+
+      if (statusTagElement) {
+        statusTagElement.textContent = 'SYS: WIN_3D_MAZE_V1.0';
+      }
+    }
+  }
 
   // --- TOP-DOWN 2D MINI-MAP (WINDOWS 3D MAZE HOMAGE) ---
   const minimapCanvas = document.getElementById('minimap-canvas');
@@ -631,37 +1118,58 @@ export function initMazeHomepage() {
   const cellPx = mmW / GRID_COLS;
 
   function renderMinimap() {
-    mmCtx.fillStyle = '#090e0b';
+    mmCtx.fillStyle = isDarkMode ? '#050708' : '#090e0b';
     mmCtx.fillRect(0, 0, mmW, mmH);
 
     // Draw maze grid
     for (let gz = 0; gz < GRID_ROWS; gz++) {
       for (let gx = 0; gx < GRID_COLS; gx++) {
         if (MAZE_GRID[gz][gx] === 1) {
-          mmCtx.fillStyle = '#1e2822';
+          mmCtx.fillStyle = isDarkMode ? '#181c1d' : '#1e2822';
           mmCtx.fillRect(gx * cellPx, gz * cellPx, cellPx - 0.5, cellPx - 0.5);
         } else {
-          mmCtx.fillStyle = '#0d1611';
+          mmCtx.fillStyle = isDarkMode ? '#0a0e0e' : '#0d1611';
           mmCtx.fillRect(gx * cellPx, gz * cellPx, cellPx - 0.5, cellPx - 0.5);
         }
       }
     }
 
+    // Draw subtle crimson emergency EXIT markers in dark mode
+    if (isDarkMode) {
+      EXIT_SIGN_POSITIONS.forEach(pos => {
+        const ex = pos.gx * cellPx + cellPx / 2;
+        const ey = pos.gz * cellPx + cellPx / 2;
+        mmCtx.beginPath();
+        mmCtx.arc(ex, ey, 4.5, 0, Math.PI * 2);
+        mmCtx.fillStyle = 'rgba(255, 48, 32, 0.24)';
+        mmCtx.fill();
+        mmCtx.beginPath();
+        mmCtx.arc(ex, ey, 1.8, 0, Math.PI * 2);
+        mmCtx.fillStyle = '#ff4433';
+        mmCtx.fill();
+      });
+    }
+
     // Draw Poster Pins
-    POSTER_MOUNTS.forEach((pm, idx) => {
+    POSTER_MOUNTS.forEach((pm) => {
       const px = pm.gx * cellPx + cellPx / 2;
       const py = pm.gz * cellPx + cellPx / 2;
+      if (isDarkMode) {
+        mmCtx.beginPath();
+        mmCtx.arc(px, py, 5.5, 0, Math.PI * 2);
+        mmCtx.fillStyle = 'rgba(255, 188, 110, 0.24)';
+        mmCtx.fill();
+      }
       mmCtx.beginPath();
       mmCtx.arc(px, py, 3.5, 0, Math.PI * 2);
-      mmCtx.fillStyle = '#af593b';
+      mmCtx.fillStyle = isDarkMode ? '#ffbc6e' : '#af593b';
       mmCtx.fill();
-      mmCtx.strokeStyle = '#ffffff';
+      mmCtx.strokeStyle = isDarkMode ? '#fff2d8' : '#ffffff';
       mmCtx.lineWidth = 1;
       mmCtx.stroke();
     });
 
     // Draw Visitor / Camera Position and Vision Cone
-    const camGrid = worldToGrid(camera.position.x, camera.position.z);
     const cx = (camera.position.x / CELL_SIZE + (GRID_COLS - 1) / 2) * cellPx;
     const cz = (camera.position.z / CELL_SIZE + (GRID_ROWS - 1) / 2) * cellPx;
 
@@ -676,13 +1184,13 @@ export function initMazeHomepage() {
     mmCtx.lineTo(cx + Math.sin(cameraYaw + Math.PI + coneAngle) * coneLen,
                  cz + Math.cos(cameraYaw + Math.PI + coneAngle) * coneLen);
     mmCtx.closePath();
-    mmCtx.fillStyle = 'rgba(52, 211, 153, 0.25)';
+    mmCtx.fillStyle = isDarkMode ? 'rgba(216, 230, 245, 0.22)' : 'rgba(52, 211, 153, 0.25)';
     mmCtx.fill();
 
     // Position dot
     mmCtx.beginPath();
     mmCtx.arc(cx, cz, 4, 0, Math.PI * 2);
-    mmCtx.fillStyle = '#34d399';
+    mmCtx.fillStyle = isDarkMode ? '#ff6b4a' : '#34d399';
     mmCtx.fill();
     mmCtx.strokeStyle = '#ffffff';
     mmCtx.lineWidth = 1.2;
@@ -1049,6 +1557,12 @@ export function initMazeHomepage() {
   const mouse = new THREE.Vector2(-1000, -1000);
   let hoveredPoster = null;
 
+  // Apply initial color-scheme lighting mode and react dynamically to browser/OS switches
+  applyLightingMode(isDarkMode);
+  darkModeQuery.addEventListener('change', (e) => {
+    applyLightingMode(e.matches);
+  });
+
   window.addEventListener('mousemove', (e) => {
     mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
     mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
@@ -1066,9 +1580,9 @@ export function initMazeHomepage() {
     if (intersects.length > 0 && intersects[0].distance < 8.5) {
       const hit = intersects[0].object;
       if (hoveredPoster !== hit) {
-        if (hoveredPoster) hoveredPoster.userData.posterMat.emissiveIntensity = 0;
+        if (hoveredPoster) setPosterHoverState(hoveredPoster, false);
         hoveredPoster = hit;
-        hit.userData.posterMat.emissiveIntensity = 0.28;
+        setPosterHoverState(hit, true);
         canvas.style.cursor = 'pointer';
 
         // Update and display tooltip
@@ -1079,7 +1593,7 @@ export function initMazeHomepage() {
       }
     } else {
       if (hoveredPoster) {
-        hoveredPoster.userData.posterMat.emissiveIntensity = 0;
+        setPosterHoverState(hoveredPoster, false);
         hoveredPoster = null;
         canvas.style.cursor = 'default';
         tooltip.classList.remove('visible');
@@ -1105,7 +1619,7 @@ export function initMazeHomepage() {
     document.getElementById('card-visit-link').href = book.url;
 
     if (hoveredPoster) {
-      hoveredPoster.userData.posterMat.emissiveIntensity = 0;
+      setPosterHoverState(hoveredPoster, false);
       hoveredPoster = null;
     }
     if (tooltip) {
@@ -1261,11 +1775,66 @@ export function initMazeHomepage() {
 
   // --- MAIN ANIMATION LOOP ---
   const clock = new THREE.Clock();
+  let elapsedNightTime = 0;
+
+  function updateNightAtmosphere(dt) {
+    if (!isDarkMode) return;
+    elapsedNightTime += dt;
+    const t = elapsedNightTime;
+
+    if (reducedMotionQuery.matches) {
+      emergencyLights.forEach(item => { item.light.intensity = item.baseIntensity; });
+      flickerFixtures.forEach(fix => {
+        fix.light.intensity = 0.65;
+        fix.panelMat.opacity = 0.55;
+      });
+      return;
+    }
+
+    // Slow backup-power breathing on crimson emergency EXIT corridor lights
+    emergencyLights.forEach(item => {
+      item.light.intensity = item.baseIntensity + Math.sin(t * 1.45 + item.phase) * 0.35;
+    });
+
+    // Organic failing fluorescent ballast flicker (gentle hum with occasional sputter)
+    flickerFixtures.forEach(fix => {
+      const cycle = (t + fix.seed) % 9.5;
+      let level = 0.82 + Math.sin(t * 7.5 + fix.seed) * 0.06;
+      if (cycle > 6.8 && cycle < 7.05) {
+        level = 0.14;
+      } else if (cycle > 7.12 && cycle < 7.26) {
+        level = 0.22;
+      } else if (cycle > 7.35 && cycle < 7.52) {
+        level = 1.15;
+      } else if (cycle > 8.6 && cycle < 9.1) {
+        level = 0.08;
+      }
+      fix.light.intensity = 1.2 * level;
+      fix.panelMat.opacity = 0.12 + 0.72 * level;
+    });
+
+    // Subtle warm gallery-lamp shimmer on non-hovered portrait uplights
+    interactivePosters.forEach((mesh, idx) => {
+      if (mesh === hoveredPoster) return;
+      const shimmer = Math.sin(t * 2.1 + idx * 1.9) * 0.08 + Math.sin(t * 5.3 + idx) * 0.03;
+      mesh.userData.uplight.intensity = 1.35 + shimmer;
+    });
+
+    // Gently drifting dust motes in the after-hours corridors
+    const posAttr = dustGeo.attributes.position;
+    for (let i = 0; i < dustCount; i++) {
+      let y = posAttr.getY(i) + dustSpeeds[i] * dt;
+      if (y > WALL_HEIGHT - 0.25) y = 0.25;
+      posAttr.setY(i, y);
+    }
+    posAttr.needsUpdate = true;
+  }
 
   function animate() {
     requestAnimationFrame(animate);
 
     const dt = Math.min(clock.getDelta(), 0.1);
+    updateNightAtmosphere(dt);
 
     if (dialog.open) {
       renderer.render(scene, camera);

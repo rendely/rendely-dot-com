@@ -692,3 +692,128 @@ button:focus-visible, a:focus-visible {
     display: none;
   }
 }
+
+/* After-Hours Dark Mode Styling */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #141816;
+    --ink: #ecebe4;
+    --muted: #98a096;
+    --line: #2a332e;
+    --accent: #d47453;
+    --accent-glow: #e68866;
+    --screen-dark: #050708;
+  }
+
+  .site-header {
+    background: linear-gradient(180deg, rgba(5, 7, 8, 0.86) 0%, rgba(5, 7, 8, 0) 100%);
+  }
+
+  .badge-pill {
+    background: rgba(255, 68, 51, 0.12);
+    border-color: rgba(255, 88, 66, 0.3);
+    color: #f0dfd6;
+  }
+
+  .badge-pulse {
+    background: #ff4b3a;
+    box-shadow: 0 0 10px #ff3b28;
+  }
+
+  .hud-controls {
+    background: rgba(8, 11, 12, 0.88);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.65);
+  }
+
+  .minimap-card {
+    background: rgba(8, 11, 12, 0.9);
+    border-color: rgba(255, 188, 110, 0.18);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  }
+
+  .radar-sweep {
+    background: #ff5640;
+    box-shadow: 0 0 6px #ff3824;
+  }
+
+  #minimap-canvas {
+    background: #050708;
+    border-color: rgba(255, 255, 255, 0.09);
+  }
+
+  #poster-tooltip {
+    background: rgba(9, 12, 13, 0.95);
+    border-color: rgba(255, 188, 110, 0.35);
+  }
+
+  #poster-tooltip .tooltip-kicker {
+    color: #ffbc6e;
+  }
+
+  .status-bar {
+    background: rgba(6, 8, 9, 0.92);
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .status-highlight {
+    color: #ffbc6e;
+  }
+
+  #project-dialog::backdrop {
+    background: rgba(4, 6, 7, 0.82);
+  }
+
+  .project-card {
+    background: #161b19;
+    border-color: #2c3530;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.72);
+  }
+
+  .card-header {
+    background: #111614;
+    border-bottom-color: #27302b;
+  }
+
+  .card-close-btn {
+    border-color: #3a443e;
+    color: var(--ink);
+  }
+
+  .card-close-btn:hover {
+    background: #232b27;
+    border-color: #536058;
+  }
+
+  .card-poster-thumb {
+    background: #0b0f0d;
+    border-color: #2b342f;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  .card-title {
+    color: var(--ink);
+  }
+
+  .card-desc {
+    color: #b7beb5;
+  }
+
+  .card-visit-link {
+    background: #ecebe4;
+    color: #141816;
+  }
+
+  .card-visit-link:hover {
+    background: #ffffff;
+  }
+
+  .card-resume-btn {
+    border-color: #3a443e;
+    color: var(--ink);
+  }
+
+  .card-resume-btn:hover {
+    background: #222a26;
+  }
+}
