@@ -5,11 +5,22 @@ const shelves = document.querySelector('#shelves');
 const dialog = document.querySelector('#book-dialog');
 const spread = document.querySelector('#open-book');
 const front = document.querySelector('.flying-cover');
-const left = document.querySelector('.left-page');
+const left = document.querySelector('#open-book > .left-page');
+const right = document.querySelector('#open-book > .right-page');
+const turningPage = document.querySelector('#turning-page');
+const turningFront = turningPage.querySelector('.turning-front');
+const turningBack = turningPage.querySelector('.turning-back');
+const bookPager = document.querySelector('#book-pager');
+const pagerTabs = document.querySelector('#pager-tabs');
+const pagePrev = document.querySelector('#page-prev');
+const pageNext = document.querySelector('#page-next');
 const closeButton = document.querySelector('#close-book');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const buttons = [], covers = [];
-let selected = -1, phase = 'idle', animations = [], sceneAPI;
+let selected = -1, activeEntry = 0, phase = 'idle', turning = false, turnAnimation = null, animations = [], sceneAPI;
+const LINK_LABELS = {Launch:'Read article', Talk:'Watch video', 'Field notes':'Read article', 'AI Video':'Watch video', Podcast:'Listen to podcast', 'About me':'View profile', Game:'Play game'};
+const bookEntries = (book) => book.items?.length ? book.items : [book];
+const formatPageNum = (n) => String(n).padStart(2, '0');
 
 function makeCover(book, index) {
   const canvas = document.createElement('canvas');
@@ -37,12 +48,14 @@ function makeCover(book, index) {
   const words=book.title.split(' '), lines=[];let line='';
   for(const word of words){const test=line?`${line} ${word}`:word;if(ctx.measureText(test).width>635&&line){lines.push(line);line=word;}else line=test;}lines.push(line);
   lines.forEach((text,i)=>ctx.fillText(text,65,685-(lines.length-1-i)*84));
+  if(book.items?.length>1){ctx.save();ctx.font='24px Arial';ctx.textAlign='right';ctx.globalAlpha=.78;ctx.fillText(`${book.items.length} TITLES`,710,685);ctx.restore();}
   ctx.globalAlpha=.5;ctx.fillRect(65,729,645,1);
   return canvas;
 }
 books.forEach((book,i)=>{
   const cover=makeCover(book,i);covers.push(cover);
-  const button=document.createElement('button');button.type='button';button.className='shelf-book';button.style.setProperty('--book-color',book.color);button.setAttribute('aria-label',`Open book: ${book.title}`);button.setAttribute('aria-haspopup','dialog');
+  const entries=bookEntries(book);
+  const button=document.createElement('button');button.type='button';button.className='shelf-book';button.style.setProperty('--book-color',book.color);button.setAttribute('aria-label',entries.length>1?`Open book: ${book.title} (${entries.length} titles)`:`Open book: ${book.title}`);button.setAttribute('aria-haspopup','dialog');
   const img=document.createElement('img');img.src=cover.toDataURL();img.alt='';img.width=img.height=768;button.append(img);
   button.addEventListener('click',()=>openBook(i));
   button.addEventListener('pointerenter',()=>setHoveredBook(i));button.addEventListener('pointerleave',()=>setHoveredBook(-1));
@@ -344,27 +357,116 @@ function sourceTransform(){
   const y=target.top+target.height/2;
   return `translate(${source.left+source.width/2-x}px, ${source.top+source.height/2-y}px) scale(${source.width/(target.width/2)}, ${source.height/target.height})`;
 }
+function fillLeftPage(pageEl, book, entry, entryIndex, total){
+  pageEl.querySelector('.page-kicker').textContent=total>1?`${entry.category} ${formatPageNum(entryIndex+1)} / ${formatPageNum(total)}`:entry.category;
+  const img=pageEl.querySelector('.preview-image');img.src=entry.image;img.alt=entry.title;
+  pageEl.querySelector('.image-caption').innerHTML=total>1?`From the ${book.title} collection<br>Matthew Rendely`:'From the collection of<br>Matthew Rendely';
+  pageEl.querySelector('.page-number').textContent=formatPageNum(entryIndex*2+1);
+}
+function fillRightPage(pageEl, book, bookIndex, entry, entryIndex, total){
+  pageEl.querySelector('.page-kicker').textContent=total>1?`VOL. ${formatPageNum(bookIndex+1)} / ${book.title} · ${entryIndex+1} of ${total}`:`VOL. ${formatPageNum(bookIndex+1)} / ${entry.category}`;
+  pageEl.querySelector('.book-title').textContent=entry.title;
+  pageEl.querySelector('.book-description').textContent=entry.description;
+  const link=pageEl.querySelector('.visit-link');
+  if(link.tagName==='A')link.href=entry.url;
+  link.innerHTML=`${LINK_LABELS[entry.category]||'Open link'} <span aria-hidden="true">↗</span>`;
+  pageEl.querySelector('.page-number').textContent=formatPageNum(entryIndex*2+2);
+}
+function syncSpreadEdges(entryIndex, total){
+  spread.classList.toggle('has-prev', total>1 && entryIndex>0);
+  spread.classList.toggle('has-next', total>1 && entryIndex<total-1);
+}
+function updatePagerState(entryIndex, total){
+  pagerTabs.querySelectorAll('.pager-tab').forEach((tab,i)=>tab.setAttribute('aria-selected',String(i===entryIndex)));
+  pagePrev.disabled=entryIndex<=0;
+  pageNext.disabled=entryIndex>=total-1;
+}
+function renderPager(book, entryIndex){
+  const entries=bookEntries(book);
+  if(entries.length<=1){bookPager.hidden=true;pagerTabs.replaceChildren();return;}
+  bookPager.hidden=false;
+  pagerTabs.replaceChildren(...entries.map((item,i)=>{
+    const tab=document.createElement('button');tab.type='button';tab.className='pager-tab';tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(i===entryIndex));
+    const num=document.createElement('span');num.className='pager-tab-num';num.textContent=formatPageNum(i+1);
+    const label=document.createElement('span');label.textContent=item.title;
+    tab.append(num,label);
+    tab.addEventListener('click',()=>turnToEntry(i));
+    return tab;
+  }));
+  updatePagerState(entryIndex,entries.length);
+}
+function cancelTurnAnimation(){
+  turnAnimation?.cancel();turnAnimation=null;turningPage.hidden=true;turning=false;
+}
+async function turnToEntry(targetIndex){
+  if(phase!=='open'||turning||selected<0)return;
+  const book=books[selected], entries=bookEntries(book);
+  if(targetIndex<0||targetIndex>=entries.length||targetIndex===activeEntry)return;
+  const fromIndex=activeEntry, fromEntry=entries[fromIndex], toEntry=entries[targetIndex];
+  activeEntry=targetIndex;
+  updatePagerState(targetIndex,entries.length);
+  syncSpreadEdges(targetIndex,entries.length);
+  if(reducedMotion.matches){
+    fillLeftPage(left,book,toEntry,targetIndex,entries.length);
+    fillRightPage(right,book,selected,toEntry,targetIndex,entries.length);
+    return;
+  }
+  if(phoneLayout.matches){
+    turning=true;
+    const fadeOut=spread.animate([{opacity:1},{opacity:.2}],{duration:110,easing:'ease-in',fill:'both'});
+    try{await fadeOut.finished;}catch{fadeOut.cancel();turning=false;return;}
+    fadeOut.cancel();
+    if(phase!=='open'){turning=false;return;}
+    fillLeftPage(left,book,toEntry,targetIndex,entries.length);
+    fillRightPage(right,book,selected,toEntry,targetIndex,entries.length);
+    const fadeIn=spread.animate([{opacity:.2},{opacity:1}],{duration:160,easing:'ease-out',fill:'both'});
+    try{await fadeIn.finished;}catch{}
+    fadeIn.cancel();
+    turning=false;
+    return;
+  }
+  turning=true;
+  const forward=targetIndex>fromIndex;
+  if(forward){
+    fillRightPage(turningFront,book,selected,fromEntry,fromIndex,entries.length);
+    fillLeftPage(turningBack,book,toEntry,targetIndex,entries.length);
+    fillRightPage(right,book,selected,toEntry,targetIndex,entries.length);
+    turningPage.hidden=false;
+    turnAnimation=turningPage.animate([{transform:'rotateY(0deg)'},{transform:'rotateY(-180deg)'}],{duration:520,easing:'cubic-bezier(.22,.75,.2,1)',fill:'both'});
+  }else{
+    fillRightPage(turningFront,book,selected,toEntry,targetIndex,entries.length);
+    fillLeftPage(turningBack,book,fromEntry,fromIndex,entries.length);
+    fillLeftPage(left,book,toEntry,targetIndex,entries.length);
+    turningPage.hidden=false;
+    turnAnimation=turningPage.animate([{transform:'rotateY(-180deg)'},{transform:'rotateY(0deg)'}],{duration:520,easing:'cubic-bezier(.22,.75,.2,1)',fill:'both'});
+  }
+  try{await turnAnimation.finished;}catch{cancelTurnAnimation();return;}
+  if(phase==='open'){
+    if(forward)fillLeftPage(left,book,toEntry,targetIndex,entries.length);
+    else fillRightPage(right,book,selected,toEntry,targetIndex,entries.length);
+  }
+  cancelTurnAnimation();
+}
 async function openBook(index){
   if(phase!=='idle')return;
   hideSquirrel();
-  phase='opening';selected=index;const book=books[index];
-  document.querySelector('#book-title').textContent=book.title;
-  document.querySelector('#book-description').textContent=book.description;
-  document.querySelector('#book-category').textContent=`VOL. 0${index+1} / ${book.category}`;
-  document.querySelector('#preview-category').textContent=book.category;
-  const preview=document.querySelector('#preview-image');preview.src=book.image;preview.alt=book.title;
-  document.querySelector('#book-link').href=book.url;
-  const linkLabels = {Launch:'Read article', Talk:'Watch video', 'Field notes':'Read article', 'AI Video':'Watch video', Podcast:'Listen to podcast', 'About me':'View profile', Game:'Play game'};
-  document.querySelector('#book-link').innerHTML=`${linkLabels[book.category] || 'Open link'} <span aria-hidden="true">↗</span>`;
+  phase='opening';selected=index;activeEntry=0;cancelTurnAnimation();
+  const book=books[index], entries=bookEntries(book), firstEntry=entries[0];
+  entries.forEach(item=>{const preload=new Image();preload.src=item.image;});
+  fillLeftPage(left,book,firstEntry,0,entries.length);
+  fillRightPage(right,book,index,firstEntry,0,entries.length);
+  syncSpreadEdges(0,entries.length);
+  renderPager(book,0);
   document.querySelector('#flying-cover-image').src=covers[index].toDataURL();
   spread.classList.remove('settled');
+  bookPager.classList.toggle('revealing',!phoneLayout.matches&&!reducedMotion.matches&&entries.length>1);
   document.body.classList.add('reading');dialog.showModal();
   dialog.scrollTop=0;
   if(phoneLayout.matches){
     buttons[index].classList.add('taken');sceneAPI?.select(index);
     const animation=animate(spread,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:reducedMotion.matches?0:350});
     try{await animation.finished;}catch{return;}
-    if(phase==='opening'){phase='open';spread.classList.add('settled');}
+    if(phase==='opening'){phase='open';spread.classList.add('settled');bookPager.classList.remove('revealing');}
     return;
   }
   const origin=sourceTransform();
@@ -375,16 +477,17 @@ async function openBook(index){
   animate(left,[{transform:'rotateY(180deg)'},{transform:'rotateY(0deg)'}],{duration:reducedMotion.matches?0:650,delay:reducedMotion.matches?0:300});
   const finalAnimation=animations.at(-1);
   try{await finalAnimation.finished;}catch{return;}
-  if(phase==='opening'){phase='open';spread.classList.add('settled');}
+  if(phase==='opening'){phase='open';spread.classList.add('settled');bookPager.classList.remove('revealing');}
 }
 async function closeBook(){
   if(phase==='idle'||phase==='closing')return;
-  phase='closing';spread.classList.remove('settled');
+  phase='closing';spread.classList.remove('settled');cancelTurnAnimation();
+  bookPager.classList.add('revealing');
   if(phoneLayout.matches){
     cancelAnimations();
     const animation=animate(spread,[{opacity:1},{opacity:0}],{duration:reducedMotion.matches?0:180});
     try{await animation.finished;}catch{return;}
-    const previous=selected;dialog.close();document.body.classList.remove('reading');buttons[previous].classList.remove('taken');selected=-1;sceneAPI?.select(-1);cancelAnimations();phase='idle';buttons[previous].focus({preventScroll:true});
+    const previous=selected;dialog.close();bookPager.hidden=true;spread.classList.remove('has-prev','has-next');document.body.classList.remove('reading');buttons[previous].classList.remove('taken');selected=-1;sceneAPI?.select(-1);cancelAnimations();phase='idle';buttons[previous].focus({preventScroll:true});
     return;
   }
   const current={spread:getComputedStyle(spread).transform,front:getComputedStyle(front).transform,left:getComputedStyle(left).transform};
@@ -394,17 +497,23 @@ async function closeBook(){
   animate(left,[{transform:current.left},{transform:'rotateY(180deg)'}],{duration});
   const last=animate(spread,[{transform:current.spread},{transform:origin}],{duration:reducedMotion.matches?0:550,delay:reducedMotion.matches?0:240});
   try{await last.finished;}catch{return;}
-  const previous=selected;dialog.close();document.body.classList.remove('reading');buttons[previous].classList.remove('taken');selected=-1;sceneAPI?.select(-1);cancelAnimations();phase='idle';buttons[previous].focus({preventScroll:true});
+  const previous=selected;dialog.close();bookPager.hidden=true;spread.classList.remove('has-prev','has-next');document.body.classList.remove('reading');buttons[previous].classList.remove('taken');selected=-1;sceneAPI?.select(-1);cancelAnimations();phase='idle';buttons[previous].focus({preventScroll:true});
 }
+pagePrev.addEventListener('click',()=>turnToEntry(activeEntry-1));
+pageNext.addEventListener('click',()=>turnToEntry(activeEntry+1));
 closeButton.addEventListener('click',closeBook);
 dialog.addEventListener('cancel',event=>{event.preventDefault();closeBook();});
 dialog.addEventListener('click',event=>{if(event.target===dialog||event.target.classList.contains('reading-space'))closeBook();});
-// Native modal semantics keep keyboard focus on the close control and the destination link.
+// Native modal semantics keep keyboard focus inside the open book and support arrow-key page turns.
 dialog.addEventListener('keydown',event=>{
+  if(event.key==='ArrowRight'&&phase==='open'&&selected>=0&&bookEntries(books[selected]).length>1){event.preventDefault();turnToEntry(activeEntry+1);return;}
+  if(event.key==='ArrowLeft'&&phase==='open'&&selected>=0&&bookEntries(books[selected]).length>1){event.preventDefault();turnToEntry(activeEntry-1);return;}
   if(event.key!=='Tab')return;
-  const link=document.querySelector('#book-link');
-  if(event.shiftKey&&document.activeElement===closeButton){event.preventDefault();link.focus();}
-  else if(!event.shiftKey&&document.activeElement===link){event.preventDefault();closeButton.focus();}
+  const focusables=[...dialog.querySelectorAll('a[href], button:not(:disabled)')].filter(el=>!el.closest('[hidden]'));
+  if(!focusables.length)return;
+  const first=focusables[0], last=focusables.at(-1);
+  if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+  else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
 });
 
 async function initThree(){

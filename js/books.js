@@ -63,12 +63,31 @@ export const books = [
     "ink": "#fff4dc"
   },
   {
-    "title": "Light Cycle",
-    "description": "A 3D light cycle game across multiple arenas, featuring single-player matches against AI and live multiplayer.",
-    "url": "light-cycle/",
-    "image": "images/light-cycle.webp",
-    "category": "Game",
+    "title": "Games",
+    "category": "Arcade",
     "color": "#1f2f33",
-    "ink": "#d9f4f2"
+    "ink": "#d9f4f2",
+    "items": [
+      {
+        "title": "Light Cycle",
+        "description": "A 3D light cycle game across multiple arenas, featuring single-player matches against AI and live multiplayer.",
+        "url": "light-cycle/",
+        "image": "images/light-cycle.webp",
+        "category": "Game",
+        "color": "#1f2f33",
+        "ink": "#d9f4f2"
+      },
+      {
+        "title": "Orbital Spacewalk",
+        "description": "A 6-DOF zero-gravity EVA simulator with thruster flight, solar array repairs, and tumbling satellite capture.",
+        "url": "space-walk/",
+        "image": "images/space-walk.webp",
+        "category": "Game",
+        "color": "#1c2d40",
+        "ink": "#dbeeff"
+      }
+    ]
   }
 ];
+
+export const posters = books.flatMap((book) => book.items ?? [book]);

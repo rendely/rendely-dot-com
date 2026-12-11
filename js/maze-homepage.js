@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three/three.module.min.js';
-import { books } from './books.js';
+import { posters } from './books.js';
 
 // --- MAZE GRID & CONFIGURATION ---
 const CELL_SIZE = 4.0;
@@ -52,7 +52,8 @@ const POSTER_MOUNTS = [
   { gx: 8, gz: 8, face: 'N', bookIndex: 4 }, // Laser Mower
   { gx: 10, gz: 8, face: 'W', bookIndex: 5 }, // Certainly Uncertain
   { gx: 10, gz: 4, face: 'W', bookIndex: 6 }, // LinkedIn
-  { gx: 7, gz: 8, face: 'N', bookIndex: 7 } // Light Cycle
+  { gx: 7, gz: 8, face: 'N', bookIndex: 7 }, // Light Cycle
+  { gx: 9, gz: 10, face: 'S', bookIndex: 8 } // Orbital Spacewalk
 ];
 
 // Office Door Mounts on various wall cells for authentic workplace feel
@@ -375,7 +376,7 @@ function createPosterTextures(book, index, onLoadedCallback) {
     ctx.fillStyle = '#7a8178';
     ctx.font = '600 18px monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(`0${index + 1} / ${String(books.length).padStart(2, '0')}`, 696, 94);
+    ctx.fillText(`${String(index + 1).padStart(2, '0')} / ${String(posters.length).padStart(2, '0')}`, 696, 94);
     ctx.textAlign = 'left';
 
     // Artwork / Project Image Container
@@ -910,8 +911,13 @@ export function initMazeHomepage() {
   const uplightBeamGeo = new THREE.PlaneGeometry(3.2, 3.15);
   const uplightFrontWashGeo = new THREE.PlaneGeometry(2.15, 2.5);
 
+  const posterCountEl = document.getElementById('minimap-poster-count');
+  if (posterCountEl) {
+    posterCountEl.textContent = `● Posters (${POSTER_MOUNTS.length})`;
+  }
+
   POSTER_MOUNTS.forEach(pm => {
-    const book = books[pm.bookIndex];
+    const book = posters[pm.bookIndex];
     const { x, z } = gridToWorld(pm.gx, pm.gz);
 
     const posterTextures = createPosterTextures(book, pm.bookIndex, () => {
@@ -1611,7 +1617,7 @@ export function initMazeHomepage() {
     }
 
     document.getElementById('card-kicker').textContent = book.category.toUpperCase();
-    document.getElementById('card-index').textContent = `0${index + 1} / ${String(books.length).padStart(2, '0')}`;
+    document.getElementById('card-index').textContent = `${String(index + 1).padStart(2, '0')} / ${String(posters.length).padStart(2, '0')}`;
     document.getElementById('card-title').textContent = book.title;
     document.getElementById('card-desc').textContent = book.description;
     document.getElementById('card-img').src = book.image;
@@ -1873,7 +1879,7 @@ export function initMazeHomepage() {
             });
 
             if (facingPoster) {
-              const book = books[facingPoster.bookIndex];
+              const book = posters[facingPoster.bookIndex];
               statusElement.textContent = `PASSING: ${book.title.toUpperCase()}`;
               tourHeadingBeforePoster = DIRS[currentDirIdx].yaw;
               const posterWorld = gridToWorld(facingPoster.gx, facingPoster.gz);

@@ -27,16 +27,25 @@
       <div class="shelf-stage" id="shelf-stage"><div class="shelves" id="shelves"></div></div>
       <p class="shelf-instruction">Pick a book. Stay a little.</p>
     </section>
-    <noscript><div class="no-script"><p>Explore my work and writing:</p><a href="https://blog.google/innovation-and-ai/products/gemini-app/gemini-spark-updates-july-2026/">Gemini Spark in Chrome</a><a href="https://www.youtube.com/watch?v=khX5-VHoYds&amp;t=196s">Gemini in Chrome Agentic Capabilities</a><a href="posts/0-genai-pm-intro.html">How to Build Generative AI Products</a><a href="posts/1-evals-pm-intro.html">Evaluating GenAI Products</a><a href="https://www.dropbox.com/scl/fi/f15xb6eq8zj63mh98610e/Laser-mower.mp4?rlkey=2edeozqx2ctn3f4mr5ad7liyt&amp;st=lu2ig7sc&amp;dl=0">Laser mower</a><a href="https://open.spotify.com/show/2fPaYIMGV3P20sBKonSSzv">Certainly Uncertain</a><a href="https://linkedin.com/in/matthewrendely">LinkedIn</a><a href="light-cycle/">Light Cycle</a><a href="maze.html">3D Office Maze</a></div></noscript>
+    <noscript><div class="no-script"><p>Explore my work and writing:</p><a href="https://blog.google/innovation-and-ai/products/gemini-app/gemini-spark-updates-july-2026/">Gemini Spark in Chrome</a><a href="https://www.youtube.com/watch?v=khX5-VHoYds&amp;t=196s">Gemini in Chrome Agentic Capabilities</a><a href="posts/0-genai-pm-intro.html">How to Build Generative AI Products</a><a href="posts/1-evals-pm-intro.html">Evaluating GenAI Products</a><a href="https://www.dropbox.com/scl/fi/f15xb6eq8zj63mh98610e/Laser-mower.mp4?rlkey=2edeozqx2ctn3f4mr5ad7liyt&amp;st=lu2ig7sc&amp;dl=0">Laser mower</a><a href="https://open.spotify.com/show/2fPaYIMGV3P20sBKonSSzv">Certainly Uncertain</a><a href="https://linkedin.com/in/matthewrendely">LinkedIn</a><a href="light-cycle/">Light Cycle</a><a href="space-walk/">Orbital Spacewalk</a><a href="maze.html">3D Office Maze</a></div></noscript>
   </main>
   <footer class="site-footer"><span>A collection by Matthew Rendely</span><span>Always a work in progress.</span></footer>
   <dialog id="book-dialog" aria-labelledby="book-title" aria-describedby="book-description">
     <div class="reading-space"><button class="close-book" id="close-book" type="button" aria-label="Close book and return to shelf">Back to shelf <span aria-hidden="true">×</span></button>
       <article class="open-book" id="open-book">
-        <div class="left-page"><span class="page-kicker" id="preview-category"></span><img id="preview-image" alt=""><p class="image-caption">From the collection of<br>Matthew Rendely</p><span class="page-number">01</span></div>
-        <div class="right-page"><p class="page-kicker" id="book-category"></p><h2 id="book-title"></h2><p id="book-description"></p><a id="book-link" class="visit-link" target="_blank" rel="noopener noreferrer">Open in new tab <span aria-hidden="true">↗</span></a><span class="page-number">02</span></div>
+        <div class="left-page"><span class="page-kicker" id="preview-category"></span><img id="preview-image" class="preview-image" alt=""><p class="image-caption">From the collection of<br>Matthew Rendely</p><span class="page-number" id="left-page-number">01</span></div>
+        <div class="right-page"><p class="page-kicker" id="book-category"></p><h2 id="book-title" class="book-title"></h2><p id="book-description" class="book-description"></p><a id="book-link" class="visit-link" target="_blank" rel="noopener noreferrer">Open in new tab <span aria-hidden="true">↗</span></a><span class="page-number" id="right-page-number">02</span></div>
         <div class="flying-cover" aria-hidden="true"><img id="flying-cover-image" alt=""></div>
+        <div class="turning-page" id="turning-page" aria-hidden="true" hidden>
+          <div class="right-page turning-face turning-front"><p class="page-kicker"></p><h2 class="book-title"></h2><p class="book-description"></p><span class="visit-link"></span><span class="page-number"></span></div>
+          <div class="left-page turning-face turning-back"><span class="page-kicker"></span><img class="preview-image" alt=""><p class="image-caption"></p><span class="page-number"></span></div>
+        </div>
       </article>
+      <nav class="book-pager" id="book-pager" aria-label="Book pages" hidden>
+        <button class="pager-arrow" id="page-prev" type="button" aria-label="Previous game"><span aria-hidden="true">←</span></button>
+        <div class="pager-tabs" id="pager-tabs" role="tablist" aria-label="Choose a game"></div>
+        <button class="pager-arrow" id="page-next" type="button" aria-label="Next game"><span aria-hidden="true">→</span></button>
+      </nav>
     </div>
   </dialog>
 </body>
