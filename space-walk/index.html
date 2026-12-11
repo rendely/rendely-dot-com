@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>ORBITAL SPACEWALK</title>
+    <script type="module" crossorigin src="./assets/index-Do22NhcW.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-HHa2y9bw.css">
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Subtle Helmet Visor Vignette -->
+      <div id="visor-frame" class="hidden">
+        <div class="visor-vignette"></div>
+        <div class="visor-glare"></div>
+      </div>
+
+      <!-- Minimal Diegetic Visor HUD -->
+      <div id="hud-overlay" class="hidden">
+        <!-- 3D Projected Flight Markers (icon-only, clean) -->
+        <div id="prograde-marker" class="vector-marker prograde" title="Direction of travel">
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="6" /><line x1="16" y1="3" x2="16" y2="10" /><line x1="3" y1="16" x2="10" y2="16" /><line x1="22" y1="16" x2="29" y2="16" /></svg>
+        </div>
+        <div id="retrograde-marker" class="vector-marker retrograde" title="Brake direction">
+          <svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="6" /><line x1="12" y1="12" x2="20" y2="20" /><line x1="20" y1="12" x2="12" y2="20" /></svg>
+        </div>
+
+        <div id="target-marker" class="target-marker hidden">
+          <div class="target-diamond"></div>
+          <div class="target-caption">
+            <span id="target-name"></span>
+            <span id="target-dist"></span>
+          </div>
+        </div>
+
+        <div id="target-arrow" class="target-arrow hidden">
+          <div class="arrow-chevron">▲</div>
+          <span id="arrow-dist"></span>
+        </div>
+
+        <!-- Center Hairline Reticle + Integrated Radial Action Progress -->
+        <div id="center-reticle">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="28" class="progress-ring-bg" id="reticle-ring-bg" />
+            <circle cx="60" cy="60" r="28" class="progress-ring-fill" id="reticle-ring-fill" />
+            <line x1="60" y1="47" x2="60" y2="54" />
+            <line x1="60" y1="66" x2="60" y2="73" />
+            <line x1="47" y1="60" x2="54" y2="60" />
+            <line x1="66" y1="60" x2="73" y2="60" />
+            <circle cx="60" cy="60" r="1.6" class="dot" />
+          </svg>
+          <div id="reticle-action-label" class="reticle-action-label hidden"></div>
+        </div>
+
+        <!-- Brief Cinematic Level Intro Banner (auto-fades out) -->
+        <div id="level-intro-banner" class="level-intro-banner hidden">
+          <div class="intro-code" id="intro-code">EVA-01</div>
+          <div class="intro-name" id="intro-name">ORBITAL QUALIFICATION</div>
+        </div>
+
+        <!-- Frameless Top-Center Objective Whisper -->
+        <div class="hud-top-center">
+          <div id="hud-objective" class="objective-whisper"></div>
+          <div id="warning-banner" class="warning-pill hidden">
+            <span id="warning-text"></span>
+          </div>
+        </div>
+
+        <!-- Ultra-Quiet Top-Right Micro Icon Controls -->
+        <div class="hud-top-right">
+          <button id="btn-camera" class="icon-btn" title="Switch View (V)">
+            <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span class="btn-tag" id="cam-tag">1P</span>
+          </button>
+          <button id="btn-lights" class="icon-btn active" title="Helmet Lights (T)">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"/></svg>
+          </button>
+          <button id="btn-controls-toggle" class="icon-btn" title="Controls & Telemetry (C)">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 .5c0 1.5-2.5 2-2.5 3.5"/><circle cx="12" cy="17" r="0.6" fill="currentColor"/></svg>
+          </button>
+          <button id="btn-pause" class="icon-btn" title="Pause / Missions (Esc)">
+            <svg viewBox="0 0 24 24"><line x1="9" y1="6" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="18"/></svg>
+          </button>
+        </div>
+
+        <!-- Suit Vitals & Speed (Bottom-Left on Desktop, Compact Top-Left on Mobile Portrait) -->
+        <div class="hud-vitals-cluster">
+          <div class="speed-readout">
+            <span id="hud-speed">0.0</span><small>m/s</small>
+          </div>
+          <div class="micro-vitals">
+            <div class="micro-vital" id="vital-n2">
+              <span class="mv-key">N₂</span>
+              <div class="mv-track"><div class="mv-fill fuel" id="hud-fuel-bar"></div></div>
+              <span class="mv-val" id="hud-fuel-pct">100%</span>
+            </div>
+            <div class="micro-vital" id="vital-o2">
+              <span class="mv-key">O₂</span>
+              <div class="mv-track"><div class="mv-fill o2" id="hud-o2-bar"></div></div>
+              <span class="mv-val" id="hud-o2-time">06:00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Soft Radio Subtitle & Progressive-Disclosure Key Hint -->
+        <div class="hud-bottom-center">
+          <div id="comms-banner" class="comms-subtitle hidden">
+            <span id="comms-text"></span>
+          </div>
+          <div id="contextual-hint" class="contextual-hint hidden"></div>
+        </div>
+
+        <!-- Minimal Tactile AHH Pill + Conditional Spin Rate -->
+        <div class="hud-ahh-cluster">
+          <div id="spin-badge" class="spin-badge hidden">
+            <span id="spin-rate-val">0°/s</span>
+          </div>
+          <button id="btn-ahh" class="ahh-pill" title="Attitude Hold — Stop Spin (H)">
+            <span class="ahh-led"></span>
+            <span class="ahh-label">AHH</span>
+            <kbd class="desktop-only">H</kbd>
+          </button>
+        </div>
+
+        <!-- Dual-Thumb Multi-Touch MMU Controls (Mobile / Touch / Portrait) -->
+        <div id="touch-controls" class="touch-controls">
+          <!-- Left Thumb: THC Translation -->
+          <div class="touch-hand left-hand">
+            <div class="touch-aux-row">
+              <button class="touch-nudge" data-axis="ty" data-dir="1" aria-label="Translate Up">▲</button>
+              <button class="touch-nudge" data-axis="ty" data-dir="-1" aria-label="Translate Down">▼</button>
+            </div>
+            <div class="touch-pad" id="pad-thc" aria-label="Left Hand Translation Stick">
+              <span class="pad-label">MOVE</span>
+              <div class="pad-knob" id="knob-thc"></div>
+            </div>
+          </div>
+
+          <!-- Right Thumb: RHC Rotation -->
+          <div class="touch-hand right-hand">
+            <div class="touch-aux-row">
+              <button class="touch-nudge" data-axis="rz" data-dir="1" aria-label="Roll Left">↺</button>
+              <button class="touch-nudge" data-axis="rz" data-dir="-1" aria-label="Roll Right">↻</button>
+            </div>
+            <div class="touch-pad" id="pad-rhc" aria-label="Right Hand Rotation Stick">
+              <span class="pad-label">LOOK</span>
+              <div class="pad-knob" id="knob-rhc"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- On-Demand Controls & 6-DOF Telemetry Sheet (Toggled via ? / C) -->
+        <div id="controls-drawer" class="controls-sheet hidden">
+          <div class="sheet-section">
+            <div class="sheet-title">LEFT HAND · MOVE</div>
+            <div class="sheet-row"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>Forward / Strafe</span></div>
+            <div class="sheet-row"><kbd>R</kbd><kbd>F</kbd> <em>or</em> <kbd>Space</kbd><kbd>Shift</kbd><span>Up / Down</span></div>
+          </div>
+          <div class="sheet-section">
+            <div class="sheet-title">RIGHT HAND · ROTATE</div>
+            <div class="sheet-row"><kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> <em>or</em> <kbd>Arrows</kbd><span>Pitch / Yaw</span></div>
+            <div class="sheet-row"><kbd>U</kbd><kbd>O</kbd> <em>or</em> <kbd>,</kbd><kbd>.</kbd><span>Roll</span></div>
+          </div>
+          <div class="sheet-section">
+            <div class="sheet-title">SUIT SYSTEMS</div>
+            <div class="sheet-row"><kbd>H</kbd><span>AHH Attitude Hold (Stop Spin)</span></div>
+            <div class="sheet-row"><kbd>V</kbd><span>1st / 3rd Person</span> &nbsp;<kbd>T</kbd><span>Lights</span></div>
+          </div>
+          <div class="sheet-telemetry">
+            <span>VEL <b id="tel-vel">0.0, 0.0, 0.0</b> m/s</span>
+            <span>ROT <b id="tel-rot">0, 0, 0</b> °/s</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Airy, Cinematic Title / Mission Select Overlay -->
+      <div id="menu-screen" class="menu-overlay">
+        <div class="menu-hero">
+          <div class="menu-eyebrow">6-DOF MMU EVA SIMULATOR</div>
+          <h1 class="menu-title">ORBITAL <span>SPACEWALK</span></h1>
+          <p class="menu-subtitle">Left hand translates. Right hand rotates. Tap <strong>AHH</strong> to hold attitude.</p>
+        </div>
+
+        <div class="mission-dock" id="level-grid">
+          <button class="mission-tile" data-level="0">
+            <div class="tile-top">
+              <span class="tile-num">01</span>
+              <span class="tile-badge">TUTORIAL</span>
+            </div>
+            <div class="tile-name">Orbital Qualification</div>
+            <div class="tile-brief">Zero-G flight, AHH spin recovery, and airlock docking.</div>
+          </button>
+
+          <button class="mission-tile" data-level="1">
+            <div class="tile-top">
+              <span class="tile-num">02</span>
+              <span class="tile-badge">STANDARD</span>
+            </div>
+            <div class="tile-name">Solar Array Repair</div>
+            <div class="tile-brief">Weld 3 arcing station relays amidst rotating solar wings.</div>
+          </button>
+
+          <button class="mission-tile" data-level="2">
+            <div class="tile-top">
+              <span class="tile-num">03</span>
+              <span class="tile-badge">EXPERT</span>
+            </div>
+            <div class="tile-name">Rogue Satellite Capture</div>
+            <div class="tile-brief">Cross debris, grapple tumbling WESTAR-9, and return to bay.</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Minimal Pause / Mission Result Modal -->
+      <div id="modal-screen" class="screen-overlay hidden">
+        <div class="modal-card">
+          <div class="modal-eyebrow" id="modal-eyebrow">EVA</div>
+          <h2 class="modal-title" id="modal-title">PAUSED</h2>
+          <p class="modal-body" id="modal-body"></p>
+          <div class="modal-stats hidden" id="modal-stats"></div>
+          <div class="modal-actions" id="modal-actions"></div>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
